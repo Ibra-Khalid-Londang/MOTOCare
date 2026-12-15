@@ -57,13 +57,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: Duration(milliseconds: AppEnv.useMock && AppEnv.showDemoFeatures ? 780 : 1800),
     );
 
     _scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
       CurvedAnimation(
         parent: _animController,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeOutBack),
+        curve: const Interval(0.0, 0.6, curve: Curves.easeOutCubic),
       ),
     );
 
@@ -102,7 +102,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     });
 
     final Duration effectiveMin = widget.minDuration ??
-        Duration(milliseconds: AppEnv.useMock && AppEnv.showDemoFeatures ? 650 : AppConstants.splashMinMs);
+        Duration(milliseconds: AppEnv.useMock && AppEnv.showDemoFeatures ? 950 : AppConstants.splashMinMs);
     final Duration effectiveMax = widget.maxDuration ??
         const Duration(milliseconds: AppConstants.splashMaxMs);
 

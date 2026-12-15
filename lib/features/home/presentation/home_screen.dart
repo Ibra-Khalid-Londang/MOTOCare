@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/motion.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -139,7 +142,13 @@ class _HomeScreenContent extends ConsumerWidget {
               // --- HEADER CORAL ATAS (FIGMA 02) ---
               SliverToBoxAdapter(
                 child: Container(
-                  color: AppColors.surface,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFFFB09F), Color(0xFFFFD4C8)],
+                    ),
+                  ),
                   child: const SafeArea(
                     bottom: false,
                     child: Padding(
@@ -281,7 +290,7 @@ class _HomeHeaderLocationChip extends ConsumerWidget {
                       fontWeight: FontWeight.w700,
                       color: AppColors.deepTeal,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -394,53 +403,64 @@ class _RoadsideAssistance extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.softPeach,
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFFFFE3D9),
+            AppColors.background,
+            AppColors.background,
+          ],
+          stops: [0, .56, 1],
+        ),
+        border: Border.all(color: const Color(0xFFF5CEC0)),
         borderRadius: BorderRadius.circular(22),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.build_circle_rounded,
-                  color: AppColors.primary,
-                  size: 26,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Bantuan di jalan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.4,
-                    ),
+                Expanded(
+                  flex: 6,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (AppEnv.showDemoFeatures && AppEnv.useMock)
+                        const Text(
+                          'SIMULASI',
+                          style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 1.1,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Bantuan di jalan',
+                        style: TextStyle(
+                          fontSize: 19,
+                          height: 1.16,
+                          letterSpacing: -.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Cakupan Layanan: Kota Lhokseumawe & Kab. Aceh Utara',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (AppEnv.showDemoFeatures && AppEnv.useMock)
-                  const Text(
-                    'Simulasi',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                const Expanded(flex: 4, child: _Rider()),
               ],
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Cakupan Layanan: Kota Lhokseumawe & Kab. Aceh Utara',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -477,6 +497,57 @@ class _RoadsideAssistance extends StatelessWidget {
   }
 }
 
+class _Rider extends StatefulWidget {
+  const _Rider();
+  @override
+  State<_Rider> createState() => _RiderState();
+}
+
+class _RiderState extends State<_Rider> with SingleTickerProviderStateMixin {
+  late final _ride = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1850),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.shouldDisableAnimation(context)) {
+      _ride.stop();
+      _ride.value = 0;
+    } else if (!_ride.isAnimating) {
+      _ride.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ride.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _ride,
+        child: Image.asset(
+          'assets/images/rider_courier.png',
+          excludeFromSemantics: true,
+          fit: BoxFit.contain,
+        ),
+        builder: (context, child) {
+          final t = Curves.easeInOutSine.transform(_ride.value);
+          return Transform.translate(
+            offset: Offset(5 * t - 2.5, -3 * t),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _QuickActions extends StatelessWidget {
   const _QuickActions();
   static const actions = [
@@ -492,7 +563,7 @@ class _QuickActions extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final columns =
-            box.maxWidth < 330 ||
+            box.maxWidth < 280 ||
                 MediaQuery.textScalerOf(context).scale(12) > 14
             ? 2
             : 3;
@@ -504,22 +575,37 @@ class _QuickActions extends StatelessWidget {
               SizedBox(
                 width: (box.maxWidth - (columns - 1) * 8) / columns,
                 child: Material(
-                  color: AppColors.surface,
-                  shape: RoundedRectangleBorder(
-                    side: const BorderSide(color: AppColors.border),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => context.push(path),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        vertical: 14,
+                        vertical: 6,
                         horizontal: 2,
                       ),
                       child: Column(
                         children: [
-                          Icon(icon, size: 25, color: AppColors.primary),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: switch (path) {
+                                '/workshops' ||
+                                '/tutorials' => AppColors.softPeach,
+                                '/motors' || '/reminders' => AppColors.softMint,
+                                _ => AppColors.softButter,
+                              },
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(13),
+                              child: Icon(
+                                icon,
+                                size: 25,
+                                color: AppColors.deepTeal,
+                              ),
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           Text(
                             label,
@@ -576,7 +662,7 @@ class _ActiveMotorCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFD6DFEB),
+                    color: Color(0xFFA9D5CC),
                     letterSpacing: 0.6,
                   ),
                 ),
@@ -594,7 +680,7 @@ class _ActiveMotorCard extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'Daftarkan motormu untuk memantau servis & kilometer.',
-              style: TextStyle(fontSize: 12, color: Color(0xFFCFD6DF)),
+              style: TextStyle(fontSize: 12, color: Color(0xFFC0DED9)),
             ),
             const SizedBox(height: 14),
             ElevatedButton(
@@ -624,16 +710,16 @@ class _ActiveMotorCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: <Color>[
-              Color(0xFF303844),
+              Color(0xFF1A4746),
               AppColors.deepTeal,
-              Color(0xFF19202A),
+              Color(0xFF0F2B2A),
             ],
           ),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFF303844), width: 1.1),
+          border: Border.all(color: const Color(0xFF1A4746), width: 1.1),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: AppColors.deepTeal.withValues(alpha: 0.24),
+              color: AppColors.deepTeal.withValues(alpha: 0.12),
               blurRadius: 18,
               offset: const Offset(0, 7),
             ),
@@ -655,7 +741,7 @@ class _ActiveMotorCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFD6DFEB),
+                          color: Color(0xFFA9D5CC),
                           letterSpacing: 0.6,
                         ),
                       ),
@@ -677,7 +763,7 @@ class _ActiveMotorCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFFCFD6DF),
+                          color: Color(0xFFC0DED9),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -760,7 +846,7 @@ class _ActiveMotorCard extends StatelessWidget {
                   height: 58,
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE9EDF1),
+                    color: const Color(0xFFFAF6F0),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.45),
