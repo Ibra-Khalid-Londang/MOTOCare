@@ -4,7 +4,7 @@ MotoCare adalah aplikasi mobile (Android) berbahasa Indonesia untuk pemilik sepe
 
 ## [Coba MotoCare di browser](https://motocare-ibra-demo.vercel.app/)
 
-Di laptop, aplikasi tampil dalam bingkai ponsel. Di HP, aplikasi mengikuti ukuran layar. Kamu bisa langsung mencoba tanpa memasang APK, ekstensi, atau membuat akun.
+Di laptop, buka **Pilih perangkat** di kanan atas untuk berganti antara iPhone 14 Pro, iPhone SE, dan Pixel 7 tanpa keluar dari aplikasi. Bingkai ini menyimulasikan ukuran layar, bukan sistem operasi perangkat. Di HP, aplikasi mengikuti ukuran layar. Kamu bisa langsung mencoba tanpa memasang APK, ekstensi, atau membuat akun.
 
 1. Di halaman masuk, gulir ke **Akses Cepat Demo Akun**.
 2. Pilih **Pelanggan** untuk mengisi akun contoh, lalu tekan **Masuk**.
