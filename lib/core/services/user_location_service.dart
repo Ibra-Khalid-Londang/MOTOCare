@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import '../config/app_constants.dart';
+import '../config/env.dart';
 
 /// Status perolehan lokasi pengguna
 enum LocationStatus {
@@ -439,6 +440,17 @@ class UserLocationNotifier extends StateNotifier<UserLocationState> {
 
   /// Deteksi lokasi kontekstual saat pengguna/layar meminta
   Future<void> detectLocation() async {
+    // The public web demo starts inside the service area without requesting GPS.
+    if (kIsWeb && AppEnv.useMock && AppEnv.showDemoFeatures) {
+      setManualLocation(
+        address: 'Lokasi simulasi, Lhokseumawe',
+        cityRegency: 'Kota Lhokseumawe',
+        latitude: 5.1801,
+        longitude: 97.1396,
+      );
+      return;
+    }
+
     state = state.copyWith(status: LocationStatus.loading);
     final result = await _service.requestCurrentLocation();
     state = result;

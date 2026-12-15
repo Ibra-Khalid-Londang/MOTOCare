@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="MotoCare — Aplikasi perawatan sepeda motor, pengingat servis, dan panggilan mekanik darurat real-time.">
+  <meta name="description" content="MotoCare — Aplikasi perawatan sepeda motor, pengingat servis, dan simulasi panggilan mekanik.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,16 +31,33 @@
 
   <title>MotoCare — Perawatan & Mekanik Motor</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffaf4">
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0; height: 100vh; height: 100dvh; display: grid; place-items: center;
+      background: radial-gradient(ellipse at top, #fff9ef, #e8e0d7);
+      font: 500 14px system-ui, sans-serif; color: #593429;
+    }
+    #phone {
+      position: fixed; inset: 0; margin: auto; width: min(412px, 100vw); height: min(876px, 100dvh - 48px);
+      border: 9px solid #242221; border-radius: 40px; overflow: hidden;
+      background: #fffaf4; box-shadow: 0 0 0 2px #827970, 0 18px 38px #49271333;
+    }
+    #app, #loading { position: absolute; inset: 0; width: 100%; height: 100% }
+    #loading { display: grid; place-content: center; text-align: center; gap: 12px }
+    #loading strong { font-size: 28px; color: #c74635; letter-spacing: -1px }
+    @media (max-width: 600px), (max-height: 500px) {
+      #phone { width: 100%; height: 100dvh; border: none; border-radius: 0; box-shadow: none }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <main id="phone">
+    <div id="loading" role="status"><strong>MotoCare</strong>Memuat aplikasi?</div>
+    <div id="app"></div>
+  </main>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

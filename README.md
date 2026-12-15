@@ -2,6 +2,16 @@
 
 MotoCare adalah aplikasi mobile (Android) berbahasa Indonesia untuk pemilik sepeda motor di **Kota Lhokseumawe** dan **Kabupaten Aceh Utara**. Aplikasi ini membantu mencatat motor di garasi digital, riwayat servis dan biaya transparan, pengingat servis otomatis berbasis tanggal dan kilometer, tutorial perawatan mandiri, direktori bengkel terverifikasi hibrida, serta sistem panggilan mekanik darurat lengkap dengan integrasi **Google Maps Platform** dan backend **Supabase Cloud**.
 
+## [Coba MotoCare di browser](https://motocare-ibra-demo.vercel.app/)
+
+Di laptop, aplikasi tampil dalam bingkai ponsel. Di HP, aplikasi mengikuti ukuran layar. Kamu bisa langsung mencoba tanpa memasang APK, ekstensi, atau membuat akun.
+
+1. Di halaman masuk, gulir ke **Akses Cepat Demo Akun**.
+2. Pilih **Pelanggan** untuk mengisi akun contoh, lalu tekan **Masuk**.
+3. Buka tab **Motor** untuk menambahkan motor contoh, lalu coba catat servis dan buat pengingat. Untuk menjelajahi peran lain, keluar lalu pilih **Mekanik Mitra** atau **Admin**.
+
+Demo memakai data contoh dan lokasi simulasi di Lhokseumawe. Gunakan data fiktif dan hindari menghubungi nomor contoh. Permintaan bantuan di aplikasi tidak mengirim mekanik sungguhan. Perubahan data bisa hilang saat halaman dimuat ulang.
+
 ---
 
 ## 🚀 Fitur Utama
@@ -60,7 +70,7 @@ MotoCare adalah aplikasi mobile (Android) berbahasa Indonesia untuk pemilik sepe
 - **Desain & Tema**: Design tokens MotoCare (Sleek Warm Coral `#FF5733`, Navy Charcoal `#2D3142`, Cream `#FFF9F5`)
 - **Tipografi**: Plus Jakarta Sans (dibundel di `assets/fonts/`)
 - **Backend Cloud**: Supabase (PostgreSQL 15, Auth, Row Level Security, Edge Functions)
-- **Pengujian**: `flutter_test`, `mocktail` (226 unit/widget automated tests, 100% Pass)
+- **Pengujian**: `flutter_test`, `mocktail` (328 tes lulus pada build demo)
 
 ---
 
@@ -77,8 +87,18 @@ Mode default yang langsung bekerja tanpa memerlukan kredensial Supabase. Seluruh
 flutter run -d android
 
 # Menjalankan di Chrome (Web preview)
-flutter run -d chrome
+flutter run -d chrome --dart-define=USE_MOCK=true --dart-define=FINISHING_MODE=false
 ```
+
+Untuk membuat build web seperti demo publik, jalankan dari root proyek di PowerShell.
+
+```powershell
+flutter pub get
+flutter build web --release --no-web-resources-cdn --dart-define=USE_MOCK=true --dart-define=FINISHING_MODE=false
+Copy-Item vercel.json build/web/vercel.json
+```
+
+Folder `build/web` berisi situs statis yang siap dihosting. Konfigurasi Vercel mengarahkan rute Flutter seperti `/login` ke `index.html` saat halaman dimuat ulang.
 
 ### 2. Mode Live Supabase & Google Maps Platform
 
@@ -149,7 +169,7 @@ Aplikasi telah diaudit secara menyeluruh dengan hasil **100% Lulus**:
 # 1. Analisis kode statis ketat (0 issue, 0 warning)
 flutter analyze --no-pub
 
-# 2. Jalankan seluruh 226 automated unit & widget tests
+# 2. Jalankan seluruh automated unit & widget tests
 flutter test --no-pub
 
 # 3. Uji ketahanan Maps & Idempotensi (Tahap 7)
