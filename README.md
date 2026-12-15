@@ -2,13 +2,15 @@
 
 MotoCare adalah aplikasi mobile (Android) berbahasa Indonesia untuk pemilik sepeda motor di **Kota Lhokseumawe** dan **Kabupaten Aceh Utara**. Aplikasi ini membantu mencatat motor di garasi digital, riwayat servis dan biaya transparan, pengingat servis otomatis berbasis tanggal dan kilometer, tutorial perawatan mandiri, direktori bengkel terverifikasi hibrida, serta sistem panggilan mekanik darurat lengkap dengan integrasi **Google Maps Platform** dan backend **Supabase Cloud**.
 
+[Catatan audit dan batas pengujian](docs/AUDIT_DEMO.md)
+
 ## [Coba MotoCare di browser](https://motocare-ibra-demo.vercel.app/)
 
 Di laptop, buka **Pilih perangkat** di kanan atas untuk berganti antara iPhone 14 Pro, iPhone SE, dan Pixel 7 tanpa keluar dari aplikasi. Bingkai ini menyimulasikan ukuran layar, bukan sistem operasi perangkat. Di HP, aplikasi mengikuti ukuran layar. Kamu bisa langsung mencoba tanpa memasang APK, ekstensi, atau membuat akun.
 
-1. Di halaman masuk, gulir ke **Akses Cepat Demo Akun**.
-2. Pilih **Pelanggan** untuk mengisi akun contoh, lalu tekan **Masuk**.
-3. Buka tab **Motor** untuk menambahkan motor contoh, lalu coba catat servis dan buat pengingat. Untuk menjelajahi peran lain, keluar lalu pilih **Mekanik Mitra** atau **Admin**.
+1. Pilih **Pelanggan** untuk masuk langsung tanpa mengetik email dan kata sandi.
+2. Buka **Motor Saya** untuk melihat garasi contoh atau **Panggil Montir** untuk mencoba alur bantuan.
+3. Keluar dari akun dan coba **Mekanik** atau **Admin** untuk melihat sisi lain layanan.
 
 Demo memakai data contoh dan lokasi simulasi di Lhokseumawe. Gunakan data fiktif dan hindari menghubungi nomor contoh. Permintaan bantuan di aplikasi tidak mengirim mekanik sungguhan. Perubahan data bisa hilang saat halaman dimuat ulang.
 
@@ -70,7 +72,7 @@ Demo memakai data contoh dan lokasi simulasi di Lhokseumawe. Gunakan data fiktif
 - **Desain & Tema**: Design tokens MotoCare (Sleek Warm Coral `#FF5733`, Navy Charcoal `#2D3142`, Cream `#FFF9F5`)
 - **Tipografi**: Plus Jakarta Sans (dibundel di `assets/fonts/`)
 - **Backend Cloud**: Supabase (PostgreSQL 15, Auth, Row Level Security, Edge Functions)
-- **Pengujian**: `flutter_test`, `mocktail` (328 tes lulus pada build demo)
+- **Pengujian**: `flutter_test`, `mocktail` (tes unit, widget, dan integrasi HTTP simulasi)
 
 ---
 

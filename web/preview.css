@@ -23,7 +23,7 @@ body {
 }
 .status {
   display: flex; justify-content: space-between; align-items: center;
-  background: #ed6754; color: white; padding: 0 32px 0 48px; font-weight: 700; font-size: 16px;
+  background: #fff; color: #212831; padding: 0 32px 0 48px; font-weight: 700; font-size: 16px;
 }
 .status i {
   position: absolute; left: 50%; transform: translateX(-50%); width: 119px; height: 34px;

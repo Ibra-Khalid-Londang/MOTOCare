@@ -79,6 +79,12 @@ class _WorkshopDetailScreenState extends ConsumerState<WorkshopDetailScreen> {
   }
 
   Future<void> _callPhone(BuildContext context, String phone) async {
+    if (AppEnv.useMock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kontak contoh tidak dapat dihubungi dalam demo.')),
+      );
+      return;
+    }
     final Uri phoneUri = Uri.parse('tel:$phone');
     try {
       if (await canLaunchUrl(phoneUri)) {

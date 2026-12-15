@@ -101,7 +101,8 @@ class SupabaseServiceHistoryRepository implements ServiceHistoryRepository {
             })
             .select()
             .single();
-      } catch (_) {
+      } on PostgrestException catch (error) {
+        if (error.code != 'PGRST204' && error.code != '42703') rethrow;
         final payload = <String, dynamic>{
           'motorcycle_id': motorcycleId,
           'user_id': userId,
@@ -172,8 +173,7 @@ class SupabaseServiceHistoryRepository implements ServiceHistoryRepository {
           'km_at_service': serviceHistory.mileage,
           'service_type': serviceHistory.serviceType.trim(),
           'work_description': serviceHistory.description?.trim(),
-          'labor_cost': serviceHistory.cost,
-          'parts_cost': 0,
+          'labor_cost': serviceHistory.cost - serviceHistory.partsCost,
           'workshop_id': serviceHistory.workshopId,
           'custom_workshop_name': serviceHistory.workshopName?.trim(),
         };
@@ -184,7 +184,8 @@ class SupabaseServiceHistoryRepository implements ServiceHistoryRepository {
             .eq('id', serviceHistory.id)
             .select()
             .single();
-      } catch (_) {
+      } on PostgrestException catch (error) {
+        if (error.code != 'PGRST204' && error.code != '42703') rethrow;
         final legacyPayload = <String, dynamic>{
           'service_date': serviceHistory.serviceDate.toIso8601String().split('T').first,
           'mileage': serviceHistory.mileage,

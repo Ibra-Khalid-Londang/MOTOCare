@@ -146,76 +146,47 @@ class SupabaseMotorcycleRepository implements MotorcycleRepository {
     final rawPlate = licensePlate?.trim().toUpperCase();
     final normalizedPlate = (rawPlate != null && rawPlate.isNotEmpty) ? rawPlate : null;
 
+    final base = <String, dynamic>{
+      'owner_id': userId,
+      'brand': brand.trim(),
+      'model': model.trim(),
+      'production_year': productionYear,
+      'license_plate': normalizedPlate,
+      'current_km': currentMileage,
+      'is_simulation': false,
+    };
+    final details = <String, dynamic>{
+      'color': resolvedColor,
+      'category': resolvedCategory,
+      'engine_cc': resolvedCc,
+      'transmission': resolvedTrans,
+      'fuel_type': resolvedFuel,
+      'photo_url': resolvedPhoto,
+    };
+
+    // Hanya ulangi INSERT bila server menolak kolom sebelum menyimpan data.
+    // Respons rusak atau koneksi putus tidak menjamin transaksi dibatalkan.
+    final payload = {...base, ...details, 'is_active': setAsActive};
     try {
-      try {
-        final response = await _client
-            .from('vehicles')
-            .insert(<String, dynamic>{
-              'owner_id': userId,
-              'brand': brand.trim(),
-              'model': model.trim(),
-              'production_year': productionYear,
-              'license_plate': normalizedPlate,
-              'current_km': currentMileage,
-              'color': resolvedColor,
-              'category': resolvedCategory,
-              'engine_cc': resolvedCc,
-              'transmission': resolvedTrans,
-              'fuel_type': resolvedFuel,
-              'photo_url': resolvedPhoto,
-              'is_active': setAsActive,
-              'is_simulation': false,
-            })
-            .select()
-            .single();
-        return Result.success(Motorcycle.fromJson(response));
-      } catch (_) {
-        // Fallback aman bila skema Supabase live belum menjalankan migrasi 0008 (kolom is_active)
+      while (true) {
         try {
           final response = await _client
               .from('vehicles')
-              .insert(<String, dynamic>{
-                'owner_id': userId,
-                'brand': brand.trim(),
-                'model': model.trim(),
-                'production_year': productionYear,
-                'license_plate': normalizedPlate,
-                'current_km': currentMileage,
-                'color': resolvedColor,
-                'category': resolvedCategory,
-                'engine_cc': resolvedCc,
-                'transmission': resolvedTrans,
-                'fuel_type': resolvedFuel,
-                'photo_url': resolvedPhoto,
-                'is_simulation': false,
-              })
+              .insert(payload)
               .select()
               .single();
-          return Result.success(Motorcycle.fromJson(response));
-        } catch (_) {
-          final response = await _client
-              .from('vehicles')
-              .insert(<String, dynamic>{
-                'owner_id': userId,
-                'brand': brand.trim(),
-                'model': model.trim(),
-                'production_year': productionYear,
-                'license_plate': normalizedPlate,
-                'current_km': currentMileage,
-                'is_simulation': false,
-              })
-              .select()
-              .single();
-          return Result.success(
-            Motorcycle.fromJson(response).copyWith(
-              color: resolvedColor,
-              category: resolvedCategory,
-              engineCc: resolvedCc,
-              transmission: resolvedTrans,
-              fuelType: resolvedFuel,
-              photoUrl: resolvedPhoto,
-            ),
-          );
+          return Result.success(Motorcycle.fromJson({...details, ...response}));
+        } on PostgrestException catch (error) {
+          if (!_missingColumn(error)) rethrow;
+          if (payload.containsKey('is_active') && error.message.contains('is_active')) {
+            payload.remove('is_active');
+          } else if (details.keys.any(
+            (key) => payload.containsKey(key) && error.message.contains(key),
+          )) {
+            payload.removeWhere((key, _) => details.containsKey(key));
+          } else {
+            rethrow;
+          }
         }
       }
     } catch (e) {
@@ -250,7 +221,7 @@ class SupabaseMotorcycleRepository implements MotorcycleRepository {
   @override
   Future<Result<Motorcycle>> updateMotorcycle(Motorcycle motorcycle) async {
     try {
-      final now = DateTime.now().toIso8601String();
+      final now = DateTime.now().toUtc().toIso8601String();
       Map<String, dynamic> response;
       try {
         response = await _client
@@ -313,7 +284,7 @@ class SupabaseMotorcycleRepository implements MotorcycleRepository {
     required int newMileage,
   }) async {
     try {
-      final now = DateTime.now().toIso8601String();
+      final now = DateTime.now().toUtc().toIso8601String();
       Map<String, dynamic> response;
       try {
         response = await _client
@@ -344,13 +315,24 @@ class SupabaseMotorcycleRepository implements MotorcycleRepository {
     }
   }
 
+  static bool _missingColumn(PostgrestException error) =>
+      error.code == 'PGRST204' || error.code == '42703';
+
+  static bool _missingTable(PostgrestException error) =>
+      error.code == 'PGRST205' || error.code == '42P01';
+
   @override
   Future<Result<void>> deleteMotorcycle(String id) async {
     try {
+      List<Map<String, dynamic>> deleted;
       try {
-        await _client.from('vehicles').delete().eq('id', id);
-      } catch (_) {
-        await _client.from('motorcycles').delete().eq('id', id);
+        deleted = await _client.from('vehicles').delete().eq('id', id).select('id');
+      } on PostgrestException catch (error) {
+        if (!_missingTable(error)) rethrow;
+        deleted = await _client.from('motorcycles').delete().eq('id', id).select('id');
+      }
+      if (deleted.isEmpty) {
+        return const Result.failure(NotFoundException('Motor tidak ditemukan.'));
       }
       return const Result.success(null);
     } catch (e) {

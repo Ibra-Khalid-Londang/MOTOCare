@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../core/config/env.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -112,9 +113,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   bool get _isLiveSupabase =>
       AppEnv.isSupabaseConfigured &&
       !AppEnv.useMock &&
-      !WidgetsBinding.instance
-          .toString()
-          .contains('TestWidgetsFlutterBinding');
+      !WidgetsBinding.instance.toString().contains('TestWidgetsFlutterBinding');
 
   @override
   void initState() {
@@ -166,6 +165,26 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           area: 'Dewantara, Aceh Utara',
         ),
       ]);
+      if (_pendingWorkshops.isEmpty) {
+        _pendingWorkshops.add(
+          const AdminPendingWorkshopItem(
+            id: 'demo-workshop',
+            name: 'Bengkel Samudera Pase',
+            address: 'Banda Sakti',
+            serviceRegion: 'Kota Lhokseumawe',
+          ),
+        );
+      }
+      if (_reviewsForModeration.isEmpty) {
+        _reviewsForModeration.add(
+          const AdminReviewItem(
+            id: 'demo-review',
+            rating: 5,
+            comment: 'Mekanik menjelaskan biaya sebelum mengganti aki.',
+            isPublicApproved: false,
+          ),
+        );
+      }
       _totalCustomers = 25;
       _completedOrders = 14;
       _verifiedWorkshops = 6;
@@ -179,7 +198,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       final client = Supabase.instance.client;
       final mechanicsRows = await client
           .from('mechanics')
-          .select('id, full_name, phone_number, specialties, service_area, is_verified')
+          .select(
+            'id, full_name, phone_number, specialties, service_area, is_verified',
+          )
           .eq('is_simulation', false)
           .order('created_at', ascending: false);
 
@@ -208,13 +229,15 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
       List<dynamic> reviewRows = const <dynamic>[];
       try {
-        reviewRows = await client
-            .from('reviews')
-            .select('id, rating, comment, is_public_approved')
-            .eq('is_simulation', false)
-            .not('comment', 'is', null)
-            .order('created_at', ascending: false)
-            .limit(20) as List<dynamic>;
+        reviewRows =
+            await client
+                    .from('reviews')
+                    .select('id, rating, comment, is_public_approved')
+                    .eq('is_simulation', false)
+                    .not('comment', 'is', null)
+                    .order('created_at', ascending: false)
+                    .limit(20)
+                as List<dynamic>;
       } catch (_) {}
 
       final pendingWorkshops = <AdminPendingWorkshopItem>[];
@@ -225,7 +248,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             id: (row['id'] ?? '').toString(),
             name: (row['name'] ?? 'Bengkel').toString(),
             address: (row['address'] ?? '-').toString(),
-            serviceRegion: (row['service_region'] ?? 'Kota Lhokseumawe').toString(),
+            serviceRegion: (row['service_region'] ?? 'Kota Lhokseumawe')
+                .toString(),
           ),
         );
       }
@@ -250,7 +274,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
 
       for (final raw in (mechanicsRows as List<dynamic>)) {
         final row = raw as Map<String, dynamic>;
-        final specs = (row['specialties'] as List<dynamic>?)
+        final specs =
+            (row['specialties'] as List<dynamic>?)
                 ?.map((e) => e.toString())
                 .join(', ') ??
             'Servis Darurat';
@@ -316,7 +341,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _pendingMechanics.removeAt(index);
+      _pendingMechanics.removeWhere((row) => row.id == item.id);
       _activeMechanics.insert(0, item.copyWith(isApproved: true));
     });
     HapticFeedback.heavyImpact();
@@ -335,13 +360,15 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             .update(<String, dynamic>{'is_verified_partner': true})
             .eq('id', item.id);
       } catch (e) {
-        if (mounted) AppToast.showError(context, 'Gagal memverifikasi bengkel: $e');
+        if (mounted) {
+          AppToast.showError(context, 'Gagal memverifikasi bengkel: $e');
+        }
         return;
       }
     }
     if (!mounted) return;
     setState(() {
-      _pendingWorkshops.removeAt(index);
+      _pendingWorkshops.removeWhere((row) => row.id == item.id);
       _verifiedWorkshops++;
     });
     AppToast.showSuccess(context, 'Bengkel ${item.name} kini terverifikasi.');
@@ -369,12 +396,22 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     });
     AppToast.showSuccess(
       context,
-      approve ? 'Ulasan disetujui untuk tayang publik.' : 'Ulasan disembunyikan dari publik.',
+      approve
+          ? 'Ulasan disetujui untuk tayang publik.'
+          : 'Ulasan disembunyikan dari publik.',
     );
   }
 
   Future<void> _rejectMechanic(int index) async {
     final item = _pendingMechanics[index];
+    final confirmed = await ConfirmationDialog.show(
+      context,
+      title: 'Tolak pendaftaran?',
+      message: 'Data pendaftaran ${item.name} akan dihapus.',
+      confirmLabel: 'Tolak',
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
     if (_isLiveSupabase) {
       try {
         await Supabase.instance.client
@@ -388,9 +425,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _pendingMechanics.removeAt(index);
+      _pendingMechanics.removeWhere((row) => row.id == item.id);
     });
-    AppToast.showError(context, 'Pendaftaran mekanik ${item.name} ditolak.');
+    AppToast.showInfo(context, 'Pendaftaran mekanik ${item.name} ditolak.');
   }
 
   Future<void> _deleteMechanic(int index) async {
@@ -398,8 +435,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
     final confirmed = await ConfirmationDialog.show(
       context,
       title: 'Hapus Data Mekanik',
-      message:
-          'Apakah Anda yakin ingin menonaktifkan / menghapus mekanik "${item.name}" dari sistem MotoCare?',
+      message: 'Hapus data mekanik "${item.name}" dari sistem MotoCare?',
       confirmLabel: 'Ya, Hapus',
       isDestructive: true,
     );
@@ -418,7 +454,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       }
       if (!mounted) return;
       setState(() {
-        _activeMechanics.removeAt(index);
+        _activeMechanics.removeWhere((row) => row.id == item.id);
       });
       HapticFeedback.heavyImpact();
       AppToast.showSuccess(context, 'Mekanik ${item.name} berhasil dihapus.');
@@ -426,12 +462,14 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
   }
 
   void _showAddMechanicDialog() {
+    final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final workshopCtrl = TextEditingController();
     final specialtyCtrl = TextEditingController();
-    final areaCtrl =
-        TextEditingController(text: 'Kota Lhokseumawe & Aceh Utara');
+    final areaCtrl = TextEditingController(
+      text: 'Kota Lhokseumawe & Aceh Utara',
+    );
 
     showDialog<void>(
       context: context,
@@ -446,11 +484,17 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Lengkap Mekanik',
-                  hintText: 'Contoh: Hendra Wijaya',
+              Form(
+                key: formKey,
+                child: TextFormField(
+                  controller: nameCtrl,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Isi nama mekanik.'
+                      : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Nama Lengkap Mekanik',
+                    hintText: 'Contoh: Hendra Wijaya',
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -499,7 +543,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             onPressed: () async {
               final cleanName = nameCtrl.text.trim();
               final cleanPhone = phoneCtrl.text.trim();
-              if (cleanName.isEmpty) return;
+              if (!formKey.currentState!.validate()) return;
 
               if (_isLiveSupabase) {
                 try {
@@ -507,7 +551,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       .from('mechanics')
                       .insert(<String, dynamic>{
                         'full_name': cleanName,
-                        'phone_number': cleanPhone.isNotEmpty ? cleanPhone : '-',
+                        'phone_number': cleanPhone.isNotEmpty
+                            ? cleanPhone
+                            : '-',
                         'specialties': specialtyCtrl.text
                             .split(',')
                             .map((e) => e.trim())
@@ -591,6 +637,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
           children: <Widget>[
             Text(
               displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -598,7 +646,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
               ),
             ),
             const Text(
-              'Panel Administrator • Lhokseumawe & Aceh Utara',
+              'Panel administrator',
               style: TextStyle(
                 fontSize: 11,
                 color: AppColors.textSecondary,
@@ -616,10 +664,12 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
             ),
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'Notifikasi',
             onPressed: () => context.push('/notifications'),
           ),
           IconButton(
             icon: const Icon(Icons.person_outline_rounded),
+            tooltip: 'Profil',
             onPressed: () => context.push('/profile'),
           ),
         ],
@@ -639,18 +689,20 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: AppColors.peach),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: <Widget>[
-                      Icon(
+                      const Icon(
                         Icons.admin_panel_settings_rounded,
                         color: AppColors.primary,
                         size: 20,
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Sistem Database Terintegrasi Supabase (Multi-Role RBAC: Admin, Mekanik, User)',
-                          style: TextStyle(
+                          _isLiveSupabase
+                              ? 'Kelola mitra dan ulasan pelanggan.'
+                              : 'Demo admin • Perubahan hanya berlaku di sesi ini.',
+                          style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
@@ -675,7 +727,7 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       child: _buildAdminMetric(
                         'Total Mekanik',
                         '$totalMech Akun',
-                        '${_activeMechanics.length} Aktif • ${_pendingMechanics.length} Pending',
+                        '${_activeMechanics.length} aktif • ${_pendingMechanics.length} menunggu',
                         Icons.handyman_rounded,
                         AppColors.primary,
                       ),
@@ -988,7 +1040,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFEF3C7),
                           borderRadius: BorderRadius.circular(12),
@@ -1025,14 +1080,20 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                 ws.name,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${ws.serviceRegion} • ${ws.address}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             ],
                           );
@@ -1041,16 +1102,24 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
                               elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                             onPressed: () => _approveWorkshop(index),
                             child: const Text(
                               'Verifikasi',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           );
                           if (isCompact) {
@@ -1060,7 +1129,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
-                                    const Icon(Icons.store_mall_directory_rounded, color: AppColors.primary),
+                                    const Icon(
+                                      Icons.store_mall_directory_rounded,
+                                      color: AppColors.primary,
+                                    ),
                                     const SizedBox(width: 10),
                                     Expanded(child: info),
                                   ],
@@ -1072,7 +1144,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                           }
                           return Row(
                             children: <Widget>[
-                              const Icon(Icons.store_mall_directory_rounded, color: AppColors.primary),
+                              const Icon(
+                                Icons.store_mall_directory_rounded,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 12),
                               Expanded(child: info),
                               const SizedBox(width: 8),
@@ -1085,7 +1160,8 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                   }),
                 ],
 
-                if (_isLiveSupabase || _reviewsForModeration.isNotEmpty) ...<Widget>[
+                if (_isLiveSupabase ||
+                    _reviewsForModeration.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 20),
                   Row(
                     children: <Widget>[
@@ -1120,7 +1196,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                       ),
                       child: const Text(
                         'Belum ada ulasan berkomentar untuk dimoderasi.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     )
                   else
@@ -1142,14 +1221,21 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                 Expanded(
                                   child: Row(
                                     children: <Widget>[
-                                      const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 16),
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        color: Color(0xFFF59E0B),
+                                        size: 16,
+                                      ),
                                       const SizedBox(width: 4),
                                       Flexible(
                                         child: Text(
                                           '${rev.rating}/5',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1158,7 +1244,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: rev.isPublicApproved
                                           ? const Color(0xFFDCFCE7)
@@ -1166,7 +1255,9 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
-                                      rev.isPublicApproved ? 'Tayang Publik' : 'Tersembunyi',
+                                      rev.isPublicApproved
+                                          ? 'Tayang Publik'
+                                          : 'Tersembunyi',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -1184,7 +1275,10 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                             const SizedBox(height: 6),
                             Text(
                               rev.comment,
-                              style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             Row(
@@ -1192,15 +1286,28 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                 if (!rev.isPublicApproved)
                                   Expanded(
                                     child: ElevatedButton(
-                                      key: Key('admin_approve_review_${rev.id}'),
+                                      key: Key(
+                                        'admin_approve_review_${rev.id}',
+                                      ),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: AppColors.primary,
                                         foregroundColor: Colors.white,
                                         elevation: 0,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
                                       ),
-                                      onPressed: () => _moderateReview(index, true),
-                                      child: const Text('Tayangkan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                      onPressed: () =>
+                                          _moderateReview(index, true),
+                                      child: const Text(
+                                        'Tayangkan',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   )
                                 else
@@ -1209,11 +1316,24 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
                                       key: Key('admin_hide_review_${rev.id}'),
                                       style: OutlinedButton.styleFrom(
                                         foregroundColor: AppColors.error,
-                                        side: const BorderSide(color: Color(0xFFFCA5A5)),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        side: const BorderSide(
+                                          color: Color(0xFFFCA5A5),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
                                       ),
-                                      onPressed: () => _moderateReview(index, false),
-                                      child: const Text('Sembunyikan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                      onPressed: () =>
+                                          _moderateReview(index, false),
+                                      child: const Text(
+                                        'Sembunyikan',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ),
                               ],

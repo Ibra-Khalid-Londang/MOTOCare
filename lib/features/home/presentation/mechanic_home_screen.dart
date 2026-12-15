@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/config/env.dart';
 import '../../../core/services/live_tracking_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -39,9 +40,7 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
   bool get _isLiveSupabase =>
       AppEnv.isSupabaseConfigured &&
       !AppEnv.useMock &&
-      !WidgetsBinding.instance
-          .toString()
-          .contains('TestWidgetsFlutterBinding');
+      !WidgetsBinding.instance.toString().contains('TestWidgetsFlutterBinding');
 
   String _cleanError(Object error) {
     return error
@@ -52,12 +51,14 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
   }
 
   Future<void> _handleAccept() async {
-    final costController = TextEditingController(text: '75000');
+    final formKey = GlobalKey<FormState>();
+    var cost = '75000';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        scrollable: true,
         title: const Text(
           'Terima Panggilan Montir',
           style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
@@ -71,15 +72,26 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
               style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: costController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                prefixText: 'Rp ',
-                filled: true,
-                fillColor: AppColors.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+            Form(
+              key: formKey,
+              child: TextFormField(
+                initialValue: cost,
+                keyboardType: TextInputType.number,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                onChanged: (value) => cost = value,
+                validator: (value) => value == null || value.isEmpty
+                    ? 'Isi estimasi biaya.'
+                    : null,
+                decoration: InputDecoration(
+                  prefixText: 'Rp ',
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
@@ -95,7 +107,9 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
             ),
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.of(ctx).pop(true);
+            },
             child: const Text('Konfirmasi Terima'),
           ),
         ],
@@ -103,9 +117,7 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final parsedCost = double.tryParse(
-        costController.text.replaceAll(RegExp(r'[^0-9.]'), ''),
-      );
+      final parsedCost = double.parse(cost);
       try {
         await ref
             .read(mechanicDispatchProvider.notifier)
@@ -182,9 +194,8 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
         SuccessDialog.show(
           context,
           title: 'Pekerjaan Selesai! 👏',
-          message:
-              'Layanan servis darurat telah berhasil diselesaikan. Catatan telah masuk ke riwayat servis.',
-          buttonLabel: 'Selesai & Siap Terima Order Lain',
+          message: 'Layanan servis darurat telah berhasil diselesaikan. Catatan telah masuk ke riwayat servis.',
+          buttonLabel: 'Kembali',
         );
       }
     } catch (e) {
@@ -195,6 +206,13 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
   }
 
   Future<void> _callCustomer(String phone) async {
+    if (ref.read(mechanicDispatchProvider).activeOrder?.isDemo == true) {
+      AppToast.showInfo(
+        context,
+        'Panggilan telepon dinonaktifkan selama simulasi.',
+      );
+      return;
+    }
     if (phone.trim().isEmpty) {
       if (mounted) {
         AppToast.showInfo(context, 'Nomor kontak pelanggan belum tersedia.');
@@ -203,13 +221,12 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
     }
     final uri = Uri.parse('tel:$phone');
     try {
-      await launchUrl(uri);
-    } catch (_) {
+      if (await launchUrl(uri)) return;
+    } catch (_) {}
+    if (mounted) {
+      await Clipboard.setData(ClipboardData(text: phone));
       if (mounted) {
-        await Clipboard.setData(ClipboardData(text: phone));
-        if (mounted) {
-          AppToast.showSuccess(context, 'Nomor pelanggan disalin: $phone');
-        }
+        AppToast.showSuccess(context, 'Nomor pelanggan disalin: $phone');
       }
     }
   }
@@ -221,7 +238,10 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
     final bool isOnline = _isLiveSupabase
         ? dispatchState.isAvailable
         : ref.watch(mechanicIsOnlineProvider);
-    final activeOrder = dispatchState.activeOrder;
+    final order = dispatchState.activeOrder;
+    final activeOrder = !isOnline && order?.status == RequestStatus.pending
+        ? null
+        : order;
 
     final displayName = user?.fullName ?? 'Mekanik Mitra MotoCare';
 
@@ -242,9 +262,11 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const Text(
-              'Mekanik Mitra • Lhokseumawe & Aceh Utara',
-              style: TextStyle(
+            Text(
+              _isLiveSupabase
+                  ? 'Mekanik Mitra'
+                  : 'Demo mekanik • Data simulasi',
+              style: const TextStyle(
                 fontSize: 11,
                 color: AppColors.textSecondary,
                 fontWeight: FontWeight.w600,
@@ -305,9 +327,7 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
                               Text(
-                                isOnline
-                                    ? 'STATUS: SIAGA (ONLINE)'
-                                    : 'STATUS: ISTIRAHAT (OFFLINE)',
+                                isOnline ? 'Siaga' : 'Istirahat',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
@@ -320,8 +340,8 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 isOnline
-                                    ? 'Anda siap menerima panggilan darurat terdekat'
-                                    : 'Aktifkan untuk mulai menerima order panggilan',
+                                    ? 'Siap menerima panggilan baru.'
+                                    : 'Panggilan baru dijeda.',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.textSecondary,
@@ -343,12 +363,16 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                               if (!ok && context.mounted) {
                                 AppToast.showError(
                                   context,
-                                  ref.read(mechanicDispatchProvider).errorMessage ??
+                                  ref
+                                          .read(mechanicDispatchProvider)
+                                          .errorMessage ??
                                       'Gagal mengubah status ketersediaan.',
                                 );
                               }
                             } else {
-                              ref.read(mechanicIsOnlineProvider.notifier).state =
+                              ref
+                                      .read(mechanicIsOnlineProvider.notifier)
+                                      .state =
                                   val;
                             }
                           },
@@ -397,8 +421,9 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                     children: <Widget>[
                       Expanded(
                         child: _buildMetricCard(
-                          title: 'Order Aktif',
-                          value: activeOrder != null &&
+                          title: 'Panggilan',
+                          value:
+                              activeOrder != null &&
                                   activeOrder.status != RequestStatus.completed
                               ? '1'
                               : '0',
@@ -409,10 +434,8 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _buildMetricCard(
-                          title: _isLiveSupabase ? 'Total Selesai' : 'Selesai Hari Ini',
-                          value: _isLiveSupabase
-                              ? '${dispatchState.completedCount}'
-                              : '4',
+                          title: 'Selesai',
+                          value: '${dispatchState.completedCount}',
                           icon: Icons.verified_rounded,
                           color: AppColors.emerald,
                         ),
@@ -420,12 +443,12 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _buildMetricCard(
-                          title: 'Rating Layanan',
+                          title: 'Rating',
                           value: _isLiveSupabase
                               ? (dispatchState.ratingAvg > 0
-                                  ? '⭐ ${dispatchState.ratingAvg.toStringAsFixed(1)}'
-                                  : 'Baru')
-                              : '⭐ 4.9',
+                                    ? dispatchState.ratingAvg.toStringAsFixed(1)
+                                    : 'Baru')
+                              : 'Baru',
                           icon: Icons.star_rounded,
                           color: const Color(0xFFFFB800),
                         ),
@@ -440,7 +463,7 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                   children: <Widget>[
                     const Expanded(
                       child: Text(
-                        'Tugas Panggilan Masuk',
+                        'Panggilan servis',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -459,24 +482,6 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                           'Segarkan',
                           style: TextStyle(fontSize: 12),
                         ),
-                      )
-                    else if (activeOrder == null)
-                      TextButton.icon(
-                        key: const Key('mechanic_load_sample_order_button'),
-                        onPressed: () {
-                          ref
-                              .read(mechanicDispatchProvider.notifier)
-                              .loadSampleOrder(nearCurrentLocation: true);
-                          AppToast.showSuccess(
-                            context,
-                            'Contoh panggilan darurat dimuat untuk pengujian peta rute!',
-                          );
-                        },
-                        icon: const Icon(Icons.add_alert_rounded, size: 16),
-                        label: Text(
-                          AppEnv.showDemoFeatures ? 'Simulasi' : 'Uji Rute',
-                          style: const TextStyle(fontSize: 12),
-                        ),
                       ),
                   ],
                 ),
@@ -486,6 +491,12 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 28),
                     child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (activeOrder == null && !isOnline)
+                  const EmptyState(
+                    icon: Icons.pause_circle_outline,
+                    title: 'Sedang istirahat',
+                    message: 'Aktifkan Siaga untuk menerima panggilan.',
                   )
                 else if (activeOrder == null)
                   Container(
@@ -499,12 +510,12 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                       title: 'Belum Ada Panggilan Darurat',
                       message: _isLiveSupabase
                           ? (isOnline
-                              ? 'Menunggu pesanan nyata dari pengendara di sekitar wilayah layanan.'
-                              : 'Aktifkan status SIAGA di atas agar Anda muncul di antrean panggilan.')
-                          : 'Sistem akan otomatis menampilkan notifikasi saat ada pengendara motor mogok di sekitar wilayah layanan.',
+                                ? 'Menunggu pesanan nyata dari pengendara di sekitar wilayah layanan.'
+                                : 'Aktifkan status SIAGA di atas agar Anda muncul di antrean panggilan.')
+                          : 'Mulai simulasi untuk mencoba alur servis dari awal.',
                       actionLabel: _isLiveSupabase
                           ? 'Segarkan Antrean'
-                          : 'Uji Peta Rute Panggilan',
+                          : 'Simulasikan panggilan',
                       onAction: () {
                         if (_isLiveSupabase) {
                           ref
@@ -525,7 +536,7 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
 
                 // Riwayat Pengerjaan Servis Terbaru
                 const Text(
-                  'Riwayat Pengerjaan Servis Terakhir',
+                  'Riwayat servis',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
@@ -534,68 +545,50 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                 ),
                 const SizedBox(height: 10),
 
-                if (_isLiveSupabase) ...<Widget>[
-                  if (dispatchState.historyJobs.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
+                if (dispatchState.historyJobs.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: const Text(
+                      'Belum ada riwayat pengerjaan selesai untuk akun mekanik ini.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
                       ),
-                      child: const Text(
-                        'Belum ada riwayat pengerjaan selesai untuk akun mekanik ini.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
+                    ),
+                  )
+                else
+                  ...dispatchState.historyJobs.map((job) {
+                    final costVal = job.finalCost ?? job.estimatedCost ?? 0;
+                    final costFmt = NumberFormat.currency(
+                      locale: 'id_ID',
+                      symbol: 'Rp ',
+                      decimalDigits: 0,
+                    ).format(costVal);
+                    final dateText = DateFormat('dd/MM/yyyy, HH:mm')
+                        .format((job.completedAt ?? job.createdAt).toLocal());
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _buildCompletedJobTile(
+                        customerName: job.cityRegency.isNotEmpty
+                            ? '${job.issueCategory} (${job.cityRegency})'
+                            : job.issueCategory,
+                        motor: job.motorcycleName ?? 'Sepeda Motor Pelanggan',
+                        issue: job.cityRegency.isNotEmpty
+                            ? 'Wilayah ${job.cityRegency}'
+                            : 'Penanganan Darurat Selesai',
+                        time: dateText,
+                        cost: costVal > 0 ? costFmt : 'Selesai',
+                        rating: job.finalCost == null && costVal > 0
+                            ? 'Estimasi'
+                            : 'Selesai',
                       ),
-                    )
-                  else
-                    ...dispatchState.historyJobs.map((job) {
-                      final costVal = job.finalCost ?? job.estimatedCost ?? 0;
-                      final costFmt = NumberFormat.currency(
-                        locale: 'id_ID',
-                        symbol: 'Rp ',
-                        decimalDigits: 0,
-                      ).format(costVal);
-                      final dateText = DateFormat('d MMM yyyy, HH:mm', 'id_ID')
-                          .format((job.completedAt ?? job.createdAt).toLocal());
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _buildCompletedJobTile(
-                          customerName: job.cityRegency.isNotEmpty
-                              ? '${job.issueCategory} (${job.cityRegency})'
-                              : job.issueCategory,
-                          motor: job.motorcycleName ?? 'Sepeda Motor Pelanggan',
-                          issue: job.cityRegency.isNotEmpty
-                              ? 'Wilayah ${job.cityRegency}'
-                              : 'Penanganan Darurat Selesai',
-                          time: '$dateText WIB',
-                          cost: costVal > 0 ? costFmt : 'Selesai',
-                          rating: 'Selesai',
-                        ),
-                      );
-                    }),
-                ] else ...<Widget>[
-                  _buildCompletedJobTile(
-                    customerName: 'Zulkifli (Banda Sakti)',
-                    motor: 'Yamaha NMAX 155',
-                    issue: 'Ganti Kampas Rem & Cek Radiator',
-                    time: 'Hari ini, 10:15 WIB',
-                    cost: 'Rp 145.000',
-                    rating: '⭐⭐⭐⭐⭐ (5.0)',
-                  ),
-                  const SizedBox(height: 10),
-                  _buildCompletedJobTile(
-                    customerName: 'Muhammad Rizki (Muara Dua)',
-                    motor: 'Honda Beat Street',
-                    issue: 'Tambal Ban Tubeless Darurat',
-                    time: 'Kemarin, 16:40 WIB',
-                    cost: 'Rp 35.000',
-                    rating: '⭐⭐⭐⭐⭐ (5.0)',
-                  ),
-                ],
+                    );
+                  }),
                 const SizedBox(height: AppTokens.tabContentBottomPadding),
               ],
             ),
@@ -663,7 +656,8 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
     MechanicDispatchState dispatchState,
   ) {
     final status = order.status;
-    final bool showLiveRoute = status == RequestStatus.accepted ||
+    final bool showLiveRoute =
+        status == RequestStatus.accepted ||
         status == RequestStatus.onTheWay ||
         status == RequestStatus.inProgress;
     final user = ref.watch(currentUserProvider);
@@ -752,10 +746,11 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
         ),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: (status == RequestStatus.pending
-                    ? AppColors.warning
-                    : AppColors.primary)
-                .withValues(alpha: 0.12),
+            color:
+                (status == RequestStatus.pending
+                        ? AppColors.warning
+                        : AppColors.primary)
+                    .withValues(alpha: 0.12),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -769,8 +764,10 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
             children: <Widget>[
               Flexible(
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: status.backgroundColor,
                     borderRadius: BorderRadius.circular(8),
@@ -1197,13 +1194,12 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
   }) {
     final custLat = order.latitude ?? 5.1782;
     final custLng = order.longitude ?? 97.1390;
-    final mechLat = update?.latitude ??
-        dispatchState.mechanicLat ??
-        (custLat + 0.0085);
-    final mechLng = update?.longitude ??
-        dispatchState.mechanicLng ??
-        (custLng + 0.0075);
-    final bool arrived = order.status == RequestStatus.inProgress ||
+    final mechLat =
+        update?.latitude ?? dispatchState.mechanicLat ?? (custLat + 0.0085);
+    final mechLng =
+        update?.longitude ?? dispatchState.mechanicLng ?? (custLng + 0.0075);
+    final bool arrived =
+        order.status == RequestStatus.inProgress ||
         (update?.isArrived ?? false);
 
     return Container(
@@ -1287,16 +1283,17 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                         arrived
                             ? 'Tiba di Lokasi'
                             : (update == null || update.isLoadingRoute)
-                                ? 'Menghitung rute jalan...'
-                                : update.isRoadRouteAvailable
-                                    ? '~${update.etaMinutes} Menit • ${update.distanceKm} km'
-                                    : 'Rute jalan tidak tersedia',
+                            ? 'Menghitung rute jalan...'
+                            : update.isRoadRouteAvailable
+                            ? '~${update.etaMinutes} Menit • ${update.distanceKm} km'
+                            : 'Rute jalan tidak tersedia',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: (update != null &&
+                          color:
+                              (update != null &&
                                   !update.isRoadRouteAvailable &&
                                   !update.isLoadingRoute &&
                                   !arrived)
@@ -1308,12 +1305,12 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                         arrived
                             ? 'Siap memeriksa kendaraan pelanggan'
                             : (update != null &&
-                                    !update.isRoadRouteAvailable &&
-                                    !update.isLoadingRoute)
-                                ? (update.straightLineDistanceKm != null
-                                    ? 'Garis lurus: ${update.straightLineDistanceKm!.toStringAsFixed(1)} km • Ketuk Muat Ulang'
-                                    : 'Periksa koneksi internet Anda')
-                                : 'Jarak & ETA sesuai rute jalan raya OSRM',
+                                  !update.isRoadRouteAvailable &&
+                                  !update.isLoadingRoute)
+                            ? (update.straightLineDistanceKm != null
+                                  ? 'Garis lurus: ${update.straightLineDistanceKm!.toStringAsFixed(1)} km • Ketuk Muat Ulang'
+                                  : 'Periksa koneksi internet Anda')
+                            : 'Jarak & ETA sesuai rute jalan raya OSRM',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -1333,7 +1330,10 @@ class _MechanicHomeScreenState extends ConsumerState<MechanicHomeScreen> {
                     onPressed: () => ref
                         .read(liveTrackingServiceProvider)
                         .retryRoute(order.id),
-                    icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.primary,
+                    ),
                   ),
                 const SizedBox(width: 8),
                 ElevatedButton(

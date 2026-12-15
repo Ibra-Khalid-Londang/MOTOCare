@@ -376,15 +376,15 @@ class _CreateHelpRequestScreenState
             ),
             onPressed: () async {
               Navigator.of(ctx).pop();
-              final active = await ref
-                  .read(helpRequestRepositoryProvider)
-                  .getActiveRequest();
-              if (mounted) {
-                if (active != null) {
-                  context.go('/help/${active.id}');
-                } else {
-                  context.go('/help');
+              try {
+                final active = await ref
+                    .read(helpRequestRepositoryProvider)
+                    .getActiveRequest();
+                if (mounted) {
+                  context.go(active == null ? '/help' : '/help/${active.id}');
                 }
+              } catch (_) {
+                if (mounted) context.go('/help');
               }
             },
             child: const Text('Buka Permintaan Aktif'),

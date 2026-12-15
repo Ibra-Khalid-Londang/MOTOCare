@@ -23,7 +23,7 @@ class MockAuthRepository implements AuthRepository {
   MockAuthRepository({bool startAuthenticated = false}) {
     if (startAuthenticated) {
       _currentUser = UserProfile(
-        id: 'demo-user-id-001',
+        id: 'demo-user-id',
         email: demoEmail,
         fullName: 'Abrar Pengguna Demo',
         phone: '081234567890',
@@ -56,7 +56,9 @@ class MockAuthRepository implements AuthRepository {
           ? 'Abrar Pengguna Demo'
           : 'Pelanggan (${trimmedEmail.split('@').first})';
       _currentUser = UserProfile(
-        id: 'demo-user-id-${trimmedEmail.hashCode.abs()}',
+        id: trimmedEmail == demoEmail || trimmedEmail == 'demo@motocare.id'
+            ? 'demo-user-id'
+            : 'demo-user-id-${trimmedEmail.hashCode.abs()}',
         email: trimmedEmail,
         fullName: userName,
         phone: '081234567890',

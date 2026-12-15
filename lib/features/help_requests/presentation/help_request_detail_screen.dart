@@ -161,6 +161,12 @@ class _HelpRequestDetailScreenState
   }
 
   Future<void> _callPhone(String phone) async {
+    if (AppEnv.useMock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kontak contoh tidak dapat dihubungi dalam demo.')),
+      );
+      return;
+    }
     final uri = Uri.parse('tel:$phone');
     try {
       if (await canLaunchUrl(uri)) {

@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart' as fm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../core/config/env.dart';
 import '../../../core/services/live_tracking_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -21,10 +22,7 @@ import 'mechanic_dispatch_provider.dart';
 /// Menampilkan rute OSRM aktual dari posisi mekanik ke lokasi pelanggan, instruksi belokan,
 /// kamera pengikut posisi, tombol buka Google Maps eksternal, serta kontrol status order.
 class MechanicNavigationScreen extends ConsumerStatefulWidget {
-  const MechanicNavigationScreen({
-    super.key,
-    this.orderOverride,
-  });
+  const MechanicNavigationScreen({super.key, this.orderOverride});
 
   final ServiceRequest? orderOverride;
 
@@ -76,6 +74,15 @@ class _MechanicNavigationScreenState
   }
 
   Future<void> _callCustomer(String phone) async {
+    final order =
+        widget.orderOverride ?? ref.read(mechanicDispatchProvider).activeOrder;
+    if (order?.isDemo == true) {
+      AppToast.showInfo(
+        context,
+        'Kontak pelanggan dinonaktifkan selama simulasi.',
+      );
+      return;
+    }
     if (phone.isEmpty) return;
     final uri = Uri.parse('tel:$phone');
     try {
@@ -91,6 +98,15 @@ class _MechanicNavigationScreenState
   }
 
   Future<void> _openWhatsAppCustomer(String phone, String address) async {
+    final order =
+        widget.orderOverride ?? ref.read(mechanicDispatchProvider).activeOrder;
+    if (order?.isDemo == true) {
+      AppToast.showInfo(
+        context,
+        'Kontak pelanggan dinonaktifkan selama simulasi.',
+      );
+      return;
+    }
     final cleanPhone = phone
         .replaceAll(RegExp(r'\D'), '')
         .replaceFirst(RegExp(r'^0'), '62');
@@ -151,10 +167,11 @@ class _MechanicNavigationScreenState
       )),
     );
 
-    final bool isTestEnv = WidgetsBinding.instance
-        .toString()
-        .contains('TestWidgetsFlutterBinding');
-    final update = liveStream.value ??
+    final bool isTestEnv = WidgetsBinding.instance.toString().contains(
+      'TestWidgetsFlutterBinding',
+    );
+    final update =
+        liveStream.value ??
         MechanicLocationUpdate(
           requestId: order.id,
           mechanicId: dispatchState.mechanicId,
@@ -169,7 +186,8 @@ class _MechanicNavigationScreenState
           timestamp: DateTime.now(),
         );
 
-    final bool isArrived = order.status == RequestStatus.inProgress ||
+    final bool isArrived =
+        order.status == RequestStatus.inProgress ||
         order.status == RequestStatus.completed ||
         update.isArrived;
 
@@ -185,7 +203,8 @@ class _MechanicNavigationScreenState
               mechLat: update.latitude,
               mechLng: update.longitude,
               heading: update.heading,
-              isArrived: order.status == RequestStatus.inProgress ||
+              isArrived:
+                  order.status == RequestStatus.inProgress ||
                   order.status == RequestStatus.completed,
               mechanicName: 'Posisi Anda',
               destinationLabel: 'Lokasi Pelanggan',
@@ -230,10 +249,8 @@ class _MechanicNavigationScreenState
                       children: <Widget>[
                         InkWell(
                           key: const Key('mechanic_nav_back_button'),
-                          onTap: () => safeNavigateBack(
-                            context,
-                            fallbackRoute: '/home',
-                          ),
+                          onTap: () =>
+                              safeNavigateBack(context, fallbackRoute: '/home'),
                           borderRadius: BorderRadius.circular(12),
                           child: Container(
                             padding: const EdgeInsets.all(8),
@@ -368,7 +385,9 @@ class _MechanicNavigationScreenState
                               size: 15,
                               color: AppColors.deepTeal,
                             ),
-                            backgroundColor: Colors.white.withValues(alpha: 0.94),
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.94,
+                            ),
                             side: const BorderSide(color: AppColors.border),
                             label: Text(
                               _isSimulatingRoute
@@ -459,8 +478,9 @@ class _MechanicNavigationScreenState
               ),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(26)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(26),
+                ),
                 border: Border.all(color: AppColors.peach, width: 1.4),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
@@ -502,8 +522,9 @@ class _MechanicNavigationScreenState
                               : AppColors.cream,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color:
-                                isArrived ? AppColors.emerald : AppColors.peach,
+                            color: isArrived
+                                ? AppColors.emerald
+                                : AppColors.peach,
                           ),
                         ),
                         child: Row(
@@ -516,20 +537,24 @@ class _MechanicNavigationScreenState
                                     isArrived
                                         ? 'Tiba di Lokasi Pelanggan'
                                         : update.isLoadingRoute
-                                            ? 'Menghitung rute jalan...'
-                                            : update.isRoadRouteAvailable
-                                                ? '~${update.etaMinutes} Menit • ${update.distanceKm} km'
-                                                : 'Rute jalan tidak tersedia${update.straightLineDistanceKm != null ? ' (Lurus: ${update.straightLineDistanceKm!.toStringAsFixed(1)} km)' : ''}',
+                                        ? 'Menghitung rute jalan...'
+                                        : update.isRoadRouteAvailable
+                                        ? '~${update.etaMinutes} Menit • ${update.distanceKm} km'
+                                        : 'Rute jalan tidak tersedia${update.straightLineDistanceKm != null ? ' (Lurus: ${update.straightLineDistanceKm!.toStringAsFixed(1)} km)' : ''}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: update.isRoadRouteAvailable || isArrived ? 16 : 13.5,
+                                      fontSize:
+                                          update.isRoadRouteAvailable ||
+                                              isArrived
+                                          ? 16
+                                          : 13.5,
                                       fontWeight: FontWeight.w900,
                                       color: isArrived
                                           ? AppColors.emerald
                                           : update.isRoadRouteAvailable
-                                              ? AppColors.primary
-                                              : AppColors.error,
+                                          ? AppColors.primary
+                                          : AppColors.error,
                                     ),
                                   ),
                                   if (!isArrived &&
@@ -637,7 +662,9 @@ class _MechanicNavigationScreenState
                                   _callCustomer(order.contactPhone),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppColors.primary,
-                                side: const BorderSide(color: AppColors.primary),
+                                side: const BorderSide(
+                                  color: AppColors.primary,
+                                ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 10,
@@ -809,8 +836,7 @@ class _MechanicNavigationScreenState
                               await SuccessDialog.show(
                                 context,
                                 title: 'Pekerjaan Selesai!',
-                                message:
-                                    'Layanan servis darurat telah diselesaikan.',
+                                message: 'Layanan servis darurat telah diselesaikan.',
                                 buttonLabel: 'Kembali ke Dashboard',
                               );
                               if (context.mounted) {
@@ -849,8 +875,9 @@ class _MechanicNavigationScreenState
   }) {
     return Container(
       decoration: BoxDecoration(
-        color:
-            isActive ? const Color(0xFF1A73E8) : Colors.white.withValues(alpha: 0.94),
+        color: isActive
+            ? const Color(0xFF1A73E8)
+            : Colors.white.withValues(alpha: 0.94),
         shape: BoxShape.circle,
         border: Border.all(
           color: isActive ? const Color(0xFF1A73E8) : AppColors.border,
@@ -877,4 +904,3 @@ class _MechanicNavigationScreenState
     );
   }
 }
-

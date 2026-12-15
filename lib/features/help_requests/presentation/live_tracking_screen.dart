@@ -93,6 +93,12 @@ class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen>
   }
 
   Future<void> _callMechanic(String? phone) async {
+    if (AppEnv.useMock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kontak contoh tidak dapat dihubungi dalam demo.')),
+      );
+      return;
+    }
     if (phone == null || phone.isEmpty) return;
     final uri = Uri.parse('tel:$phone');
     try {
@@ -108,6 +114,12 @@ class _LiveTrackingScreenState extends ConsumerState<LiveTrackingScreen>
   }
 
   Future<void> _openWhatsApp(String? phone, String mechanicName, String address) async {
+    if (AppEnv.useMock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kontak contoh tidak dapat dihubungi dalam demo.')),
+      );
+      return;
+    }
     final trimmedPhone = phone?.trim() ?? '';
     if (trimmedPhone.isEmpty) {
       if (mounted) {

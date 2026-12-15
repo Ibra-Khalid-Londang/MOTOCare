@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/config/env.dart';
 import '../../../core/services/user_location_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -83,8 +84,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           action: SnackBarAction(
             label: 'Aktifkan',
             textColor: Colors.white,
-            onPressed: () =>
-                ref.read(globalUserLocationProvider.notifier).openLocationSettings(),
+            onPressed: () => ref
+                .read(globalUserLocationProvider.notifier)
+                .openLocationSettings(),
           ),
           backgroundColor: AppColors.warning,
         ),
@@ -128,14 +130,16 @@ class _HomeScreenContent extends ConsumerWidget {
           color: AppColors.action,
           onRefresh: () async {
             await ref.read(motorcyclesProvider.notifier).loadMotorcycles();
-            await ref.read(notificationsNotifierProvider.notifier).syncWithReminders();
+            await ref
+                .read(notificationsNotifierProvider.notifier)
+                .syncWithReminders();
           },
           child: CustomScrollView(
             slivers: <Widget>[
               // --- HEADER CORAL ATAS (FIGMA 02) ---
               SliverToBoxAdapter(
                 child: Container(
-                  color: AppColors.coral,
+                  color: AppColors.surface,
                   child: const SafeArea(
                     bottom: false,
                     child: Padding(
@@ -143,9 +147,7 @@ class _HomeScreenContent extends ConsumerWidget {
                       child: Row(
                         children: <Widget>[
                           // Lokasi pengguna terisolasi rebuild-nya
-                          Expanded(
-                            child: _HomeHeaderLocationChip(),
-                          ),
+                          Expanded(child: _HomeHeaderLocationChip()),
                           SizedBox(width: 8),
                           // Tombol notifikasi lonceng putih terisolasi rebuild-nya
                           _HomeNotificationBell(),
@@ -158,48 +160,16 @@ class _HomeScreenContent extends ConsumerWidget {
 
               // --- KONTEN BERANDA ---
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate(<Widget>[
-                    // Baris cakupan layanan (PRD 503 & assert test)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.softPeach.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Row(
-                        children: <Widget>[
-                          Icon(Icons.verified_outlined, size: 14, color: AppColors.action),
-                          SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Cakupan Layanan: Kota Lhokseumawe & Kab. Aceh Utara',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.deepTeal,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // 1. BANNER HERO: "TENANG, ADA MOTOCARE" (Figma 02)
-                    _FigmaHeroBanner(
-                      onRequestRescue: () => context.push('/help/new'),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // 2. GRID 6 FITUR: "Butuh apa hari ini?" (Figma 02)
-                    _FigmaFeatureGrid(),
-                    const SizedBox(height: 24),
-
-                    // 3 & 4. KARTU MOTOR AKTIF + PENGINGAT & RIWAYAT (terisolasi rebuild)
+                    const _RoadsideAssistance(),
+                    const SizedBox(height: 18),
+                    const _QuickActions(),
+                    const SizedBox(height: 20),
                     const _HomeActiveMotorAndSections(),
 
                     const SizedBox(height: AppTokens.tabContentBottomPadding),
@@ -222,7 +192,8 @@ class _HomeHeaderLocationChip extends ConsumerWidget {
     final locationState = ref.watch(globalUserLocationProvider);
     return InkWell(
       key: const Key('btn_change_home_location'),
-      onTap: () => _HomeScreenStateHelpers.showChangeLocationSheet(context, ref),
+      onTap: () =>
+          _HomeScreenStateHelpers.showChangeLocationSheet(context, ref),
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -230,8 +201,8 @@ class _HomeHeaderLocationChip extends ConsumerWidget {
           children: <Widget>[
             Container(
               padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
+              decoration: const BoxDecoration(
+                color: AppColors.softPeach,
                 shape: BoxShape.circle,
               ),
               child: locationState.isLoading
@@ -384,12 +355,12 @@ class _HomeActiveMotorAndSections extends ConsumerWidget {
           loading: () => const LoadingSkeleton(height: 140, borderRadius: 18),
           error: (err, _) => ErrorState(
             title: 'Gagal Memuat Motor',
-            message: err.toString(),
+            message: 'Periksa koneksi lalu coba lagi.',
             onRetry: () =>
                 ref.read(motorcyclesProvider.notifier).loadMotorcycles(),
           ),
           data: (Motorcycle? motor) {
-            return _FigmaActiveMotorCard(
+            return _ActiveMotorCard(
               motorcycle: motor,
               onManage: () => context.push('/motors'),
               onAddMotor: () => context.push('/motors/new'),
@@ -417,333 +388,167 @@ class _HomeScreenStateHelpers {
       _showChangeLocationSheet(context, ref);
 }
 
-/// Banner Hero Panggil Montir "TENANG, ADA MOTOCARE" (Figma 02)
-class _FigmaHeroBanner extends StatelessWidget {
-  final VoidCallback onRequestRescue;
-
-  const _FigmaHeroBanner({required this.onRequestRescue});
-
+class _RoadsideAssistance extends StatelessWidget {
+  const _RoadsideAssistance();
   @override
   Widget build(BuildContext context) {
-    return BouncingWidget(
-      onTap: onRequestRescue,
-      scaleFactor: 0.985,
-      hoverScale: 1.01,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[
-              Color(0xFFFDE5DD),
-              Color(0xFFFFF3E8),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: AppColors.coral.withValues(alpha: 0.35),
-            width: 1.2,
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.10),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.softPeach,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.build_circle_rounded,
+                  color: AppColors.primary,
+                  size: 26,
+                ),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Bantuan di jalan',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
+                    ),
+                  ),
+                ),
+                if (AppEnv.showDemoFeatures && AppEnv.useMock)
+                  const Text(
+                    'Simulasi',
+                    style: TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              // Teks dan tombol aksi
-              Expanded(
-                flex: 6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const Text(
-                      'TENANG, ADA MOTOCARE',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.action,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Ada kendala\ndi jalan?',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.deepTeal,
-                        height: 1.15,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      key: const Key('home_request_mechanic_button'),
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        onRequestRescue();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.action,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
+            const SizedBox(height: 8),
+            const Text(
+              'Cakupan Layanan: Kota Lhokseumawe & Kab. Aceh Utara',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('home_request_mechanic_button'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  minimumSize: const Size(0, 50),
+                  visualDensity: VisualDensity.standard,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  context.push('/help/new');
+                },
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: Text(
                         'Panggil Montir',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
+                    Icon(Icons.arrow_forward_rounded, size: 21),
                   ],
                 ),
               ),
-
-              // Ilustrasi montir skuter merah asli Figma
-              Expanded(
-                flex: 5,
-                child: Image.asset(
-                  'assets/images/rider_courier.png',
-                  height: 96,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.two_wheeler_rounded,
-                      size: 64,
-                      color: AppColors.action,
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    ),
     );
   }
 }
 
-/// Grid 6 Menu Pintasan Fitur "Butuh apa hari ini?" (Figma 02)
-class _FigmaFeatureGrid extends StatelessWidget {
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+  static const actions = [
+    ('Cari Bengkel', Icons.storefront_outlined, '/workshops'),
+    ('Riwayat Servis', Icons.receipt_long_outlined, '/service-history'),
+    ('Pengingat', Icons.notifications_none_rounded, '/reminders'),
+    ('Motor Saya', Icons.two_wheeler_rounded, '/motors'),
+    ('Tutorial', Icons.play_circle_outline_rounded, '/tutorials'),
+    ('Aktivitas', Icons.history_rounded, '/help'),
+  ];
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        // Judul bagian dan badge simulasi
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            const Expanded(
-              child: Text(
-                'Butuh apa hari ini?',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.deepTeal,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (AppEnv.showDemoFeatures) ...<Widget>[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.softPeach,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Text(
-                  'Simulasi',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.action,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns =
+            box.maxWidth < 330 ||
+                MediaQuery.textScalerOf(context).scale(12) > 14
+            ? 2
+            : 3;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (label, icon, path) in actions)
+              SizedBox(
+                width: (box.maxWidth - (columns - 1) * 8) / columns,
+                child: Material(
+                  color: AppColors.surface,
+                  shape: RoundedRectangleBorder(
+                    side: const BorderSide(color: AppColors.border),
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Grid 2 baris x 3 kolom
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: _FigmaShortcutItem(
-                label: 'Cari Bengkel',
-                icon: Icons.storefront_outlined,
-                backgroundColor: AppColors.softPeach,
-                onTap: () => context.push('/workshops'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _FigmaShortcutItem(
-                label: 'Motor Saya',
-                icon: Icons.two_wheeler_outlined,
-                backgroundColor: AppColors.softMint,
-                onTap: () => context.push('/motors'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _FigmaShortcutItem(
-                label: 'Riwayat Servis',
-                icon: Icons.history_rounded,
-                backgroundColor: AppColors.softButter,
-                onTap: () => context.push('/service-history'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: _FigmaShortcutItem(
-                label: 'Pengingat',
-                icon: Icons.notifications_none_rounded,
-                backgroundColor: AppColors.softButter,
-                onTap: () => context.push('/reminders'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _FigmaShortcutItem(
-                label: 'Tutorial',
-                icon: Icons.play_arrow_outlined,
-                backgroundColor: AppColors.softPeach,
-                onTap: () => context.push('/tutorials'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _FigmaShortcutItem(
-                label: 'Aktivitas',
-                icon: Icons.receipt_long_outlined,
-                backgroundColor: AppColors.softMint,
-                onTap: () => context.push('/help'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Item tombol fitur bundar dengan efek hover glow + bouncing tactile press
-class _FigmaShortcutItem extends StatefulWidget {
-  final String label;
-  final IconData icon;
-  final Color backgroundColor;
-  final VoidCallback onTap;
-
-  const _FigmaShortcutItem({
-    required this.label,
-    required this.icon,
-    required this.backgroundColor,
-    required this.onTap,
-  });
-
-  @override
-  State<_FigmaShortcutItem> createState() => _FigmaShortcutItemState();
-}
-
-class _FigmaShortcutItemState extends State<_FigmaShortcutItem> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: BouncingWidget(
-        onTap: widget.onTap,
-        scaleFactor: 0.94,
-        hoverScale: 1.04,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: widget.backgroundColor,
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(
-                    color: _isHovered
-                        ? AppColors.primary.withValues(alpha: 0.45)
-                        : Colors.white.withValues(alpha: 0.8),
-                    width: 1.3,
-                  ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: (_isHovered ? AppColors.primary : AppColors.deepTeal)
-                          .withValues(alpha: _isHovered ? 0.16 : 0.06),
-                      blurRadius: _isHovered ? 12 : 6,
-                      offset: Offset(0, _isHovered ? 4 : 2),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => context.push(path),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 2,
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(icon, size: 25, color: AppColors.primary),
+                          const SizedBox(height: 8),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-                child: Center(
-                  child: Icon(
-                    widget.icon,
-                    size: 24,
-                    color: AppColors.deepTeal,
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: _isHovered ? FontWeight.w700 : FontWeight.w600,
-                  color: _isHovered ? AppColors.primary : AppColors.deepTeal,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
+          ],
+        );
+      },
     );
   }
 }
 
-/// Kartu "MOTOR SAYA" Deep Teal (Figma 02)
-class _FigmaActiveMotorCard extends StatelessWidget {
+class _ActiveMotorCard extends StatelessWidget {
   final Motorcycle? motorcycle;
   final VoidCallback onManage;
   final VoidCallback onAddMotor;
 
-  const _FigmaActiveMotorCard({
+  const _ActiveMotorCard({
     required this.motorcycle,
     required this.onManage,
     required this.onAddMotor,
@@ -771,7 +576,7 @@ class _FigmaActiveMotorCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF86ADA7),
+                    color: Color(0xFFD6DFEB),
                     letterSpacing: 0.6,
                   ),
                 ),
@@ -789,7 +594,7 @@ class _FigmaActiveMotorCard extends StatelessWidget {
             const SizedBox(height: 4),
             const Text(
               'Daftarkan motormu untuk memantau servis & kilometer.',
-              style: TextStyle(fontSize: 12, color: Color(0xFFB0CCC7)),
+              style: TextStyle(fontSize: 12, color: Color(0xFFCFD6DF)),
             ),
             const SizedBox(height: 14),
             ElevatedButton(
@@ -797,7 +602,9 @@ class _FigmaActiveMotorCard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.action,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               child: const Text('Tambah Motor Sekarang'),
             ),
@@ -817,16 +624,13 @@ class _FigmaActiveMotorCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: <Color>[
-              Color(0xFF1A4746),
+              Color(0xFF303844),
               AppColors.deepTeal,
-              Color(0xFF0F2B2A),
+              Color(0xFF19202A),
             ],
           ),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFF2D6563),
-            width: 1.1,
-          ),
+          border: Border.all(color: const Color(0xFF303844), width: 1.1),
           boxShadow: <BoxShadow>[
             BoxShadow(
               color: AppColors.deepTeal.withValues(alpha: 0.24),
@@ -835,165 +639,178 @@ class _FigmaActiveMotorCard extends StatelessWidget {
             ),
           ],
         ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              // Rincian motor
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const Text(
-                      'Sepeda Motor Aktif',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF86ADA7),
-                        letterSpacing: 0.6,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                // Rincian motor
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Text(
+                        'Sepeda Motor Aktif',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFD6DFEB),
+                          letterSpacing: 0.6,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${motor.brand} ${motor.model}',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.2,
+                      const SizedBox(height: 4),
+                      Text(
+                        '${motor.brand} ${motor.model}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.2,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${motor.licensePlate ?? 'Tanpa Plat'} · ${AppFormatters.formatKilometer(motor.currentMileage)}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFFB0CCC7),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${motor.licensePlate ?? 'Tanpa Plat'} · ${AppFormatters.formatKilometer(motor.currentMileage)}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFFCFD6DF),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: <Widget>[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: MotorcycleCatalog.resolveSwatchColor(motor.resolvedColor),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 0.8),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  motor.resolvedColor,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: MotorcycleCatalog.resolveSwatchColor(
+                                      motor.resolvedColor,
+                                    ),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 0.8,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '${motor.resolvedEngineCc} cc • ${motor.resolvedCategory}',
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    motor.resolvedColor,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-
-              // Foto studio kendaraan sesuai model
-              Container(
-                width: 72,
-                height: 58,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFAF6F0),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
-                ),
-                child: MotorcycleImage(
-                  brand: motor.brand,
-                  model: motor.model,
-                  color: motor.resolvedColor,
-                  category: motor.resolvedCategory,
-                  photoUrl: motor.resolvedPhotoPath,
-                  fit: BoxFit.contain,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(color: Color(0x28FFFFFF), height: 1),
-          const SizedBox(height: 12),
-
-          // Tautan bawah "Lihat perawatan motor ->"
-          InkWell(
-            onTap: onManage,
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Lihat perawatan motor',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${motor.resolvedEngineCc} cc • ${motor.resolvedCategory}',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(width: 8),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 16,
-                  color: Colors.white,
+                const SizedBox(width: 10),
+
+                // Foto studio kendaraan sesuai model
+                Container(
+                  width: 72,
+                  height: 58,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE9EDF1),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: MotorcycleImage(
+                    brand: motor.brand,
+                    model: motor.model,
+                    color: motor.resolvedColor,
+                    category: motor.resolvedCategory,
+                    photoUrl: motor.resolvedPhotoPath,
+                    fit: BoxFit.contain,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
+            const SizedBox(height: 16),
+            const Divider(color: Color(0x28FFFFFF), height: 1),
+            const SizedBox(height: 12),
+
+            // Tautan bawah "Lihat perawatan motor ->"
+            InkWell(
+              onTap: onManage,
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Lihat perawatan motor',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1028,7 +845,8 @@ class _NearestReminderSection extends ConsumerWidget {
             TertiaryButton(
               label: 'Lihat Semua',
               icon: Icons.chevron_right_rounded,
-              onPressed: () => context.push('/motors/${motorcycle.id}/reminders'),
+              onPressed: () =>
+                  context.push('/motors/${motorcycle.id}/reminders'),
             ),
           ],
         ),
@@ -1039,7 +857,10 @@ class _NearestReminderSection extends ConsumerWidget {
           data: (MaintenanceReminder? reminder) {
             if (reminder == null) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.warmWhite,
                   borderRadius: BorderRadius.circular(14),
@@ -1047,18 +868,26 @@ class _NearestReminderSection extends ConsumerWidget {
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(Icons.alarm_off_rounded, color: AppColors.textSecondary, size: 20),
+                    const Icon(
+                      Icons.alarm_off_rounded,
+                      color: AppColors.textSecondary,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
                         'Semua jadwal servis aman terkendali.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                     TertiaryButton(
                       label: 'Buat Pengingat',
-                      onPressed: () =>
-                          context.push('/reminders/new?motorId=${motorcycle.id}'),
+                      onPressed: () => context.push(
+                        '/reminders/new?motorId=${motorcycle.id}',
+                      ),
                     ),
                   ],
                 ),
@@ -1071,10 +900,7 @@ class _NearestReminderSection extends ConsumerWidget {
               color: AppColors.surfaceLight,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: status.borderColor,
-                  width: 1.0,
-                ),
+                side: BorderSide(color: status.borderColor, width: 1.0),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -1168,7 +994,8 @@ class _LastServiceSection extends ConsumerWidget {
             TertiaryButton(
               label: 'Semua Riwayat',
               icon: Icons.chevron_right_rounded,
-              onPressed: () => context.push('/motors/${motorcycle.id}/services'),
+              onPressed: () =>
+                  context.push('/motors/${motorcycle.id}/services'),
             ),
           ],
         ),
@@ -1179,7 +1006,10 @@ class _LastServiceSection extends ConsumerWidget {
           data: (List<ServiceHistory> services) {
             if (services.isEmpty) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.warmWhite,
                   borderRadius: BorderRadius.circular(14),
@@ -1187,13 +1017,19 @@ class _LastServiceSection extends ConsumerWidget {
                 ),
                 child: Row(
                   children: <Widget>[
-                    const Icon(Icons.history_toggle_off_rounded,
-                        color: AppColors.textSecondary, size: 20),
+                    const Icon(
+                      Icons.history_toggle_off_rounded,
+                      color: AppColors.textSecondary,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
                         'Belum ada riwayat servis tercatat.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                     TertiaryButton(
@@ -1230,8 +1066,11 @@ class _LastServiceSection extends ConsumerWidget {
                           color: AppColors.surface,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.build_rounded,
-                            color: AppColors.terracotta, size: 20),
+                        child: const Icon(
+                          Icons.build_rounded,
+                          color: AppColors.terracotta,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1263,7 +1102,9 @@ class _LastServiceSection extends ConsumerWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: AppColors.terracotta,
-                          fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                          fontFeatures: <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
                       ),
                     ],
@@ -1378,20 +1219,35 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                 currentLoc.hasLocation
                     ? 'Posisi GPS terakhir: ${currentLoc.formattedAddress ?? currentLoc.cityRegency}. Layanan bengkel/montir mencakup Kota Lhokseumawe & Kab. Aceh Utara.'
                     : 'Aktifkan izin lokasi agar posisi Anda terbaca akurat. Layanan montir saat ini mencakup Kota Lhokseumawe & Kab. Aceh Utara.',
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                  height: 1.35,
+                ),
               ),
               const SizedBox(height: 14),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(
                   backgroundColor: AppColors.softPeach,
-                  child: Icon(Icons.my_location_rounded, color: AppColors.primary),
+                  child: Icon(
+                    Icons.my_location_rounded,
+                    color: AppColors.primary,
+                  ),
                 ),
-                title: const Text('Deteksi Lokasi GPS Saat Ini', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                subtitle: const Text('Minta izin & baca lokasi nyata perangkat Anda', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Deteksi Lokasi GPS Saat Ini',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Minta izin & baca lokasi nyata perangkat Anda',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () async {
                   Navigator.pop(ctx);
-                  await ref.read(globalUserLocationProvider.notifier).detectLocation();
+                  await ref
+                      .read(globalUserLocationProvider.notifier)
+                      .detectLocation();
                   final state = ref.read(globalUserLocationProvider);
                   if (!context.mounted) return;
 
@@ -1401,12 +1257,15 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                       context,
                       ref,
                       isPermanentlyDenied:
-                          state.status == LocationStatus.permissionDeniedForever,
+                          state.status ==
+                          LocationStatus.permissionDeniedForever,
                     );
                   } else if (state.status == LocationStatus.serviceDisabled) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Text('GPS belum aktif. Aktifkan layanan lokasi perangkat.'),
+                        content: const Text(
+                          'GPS belum aktif. Aktifkan layanan lokasi perangkat.',
+                        ),
                         action: SnackBarAction(
                           label: 'Setelan',
                           textColor: Colors.white,
@@ -1420,7 +1279,9 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                   } else if (state.status == LocationStatus.success) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Lokasi terkini: ${state.formattedAddress ?? state.cityRegency}'),
+                        content: Text(
+                          'Lokasi terkini: ${state.formattedAddress ?? state.cityRegency}',
+                        ),
                         backgroundColor: AppColors.success,
                       ),
                     );
@@ -1436,7 +1297,9 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(state.errorMessage ?? 'Gagal mendeteksi lokasi GPS.'),
+                        content: Text(
+                          state.errorMessage ?? 'Gagal mendeteksi lokasi GPS.',
+                        ),
                         backgroundColor: AppColors.error,
                       ),
                     );
@@ -1450,8 +1313,14 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                   backgroundColor: AppColors.cream,
                   child: Icon(Icons.map_rounded, color: AppColors.primary),
                 ),
-                title: const Text('Cari Alamat & Peta Interaktif', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('Cari tempat atau ketuk titik di peta', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Cari Alamat & Peta Interaktif',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Cari tempat atau ketuk titik di peta',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
                   context.push('/help/picker');
@@ -1474,13 +1343,24 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFFF1F5F9),
-                  child: Icon(Icons.location_city_rounded, color: AppColors.textPrimary),
+                  child: Icon(
+                    Icons.location_city_rounded,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                title: const Text('Kota Lhokseumawe', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('Banda Sakti, Muara Satu, Muara Dua, Blang Mangat', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Kota Lhokseumawe',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Banda Sakti, Muara Satu, Muara Dua, Blang Mangat',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  ref.read(globalUserLocationProvider.notifier).setManualLocation(
+                  ref
+                      .read(globalUserLocationProvider.notifier)
+                      .setManualLocation(
                         address: 'Banda Sakti, Kota Lhokseumawe',
                         cityRegency: 'Kota Lhokseumawe',
                         latitude: 5.1801,
@@ -1492,13 +1372,24 @@ void _showChangeLocationSheet(BuildContext context, WidgetRef ref) {
                 contentPadding: EdgeInsets.zero,
                 leading: const CircleAvatar(
                   backgroundColor: Color(0xFFF1F5F9),
-                  child: Icon(Icons.nature_people_rounded, color: AppColors.textPrimary),
+                  child: Icon(
+                    Icons.nature_people_rounded,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-                title: const Text('Kabupaten Aceh Utara', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                subtitle: const Text('Lhoksukon, Dewantara, Syamtalira Bayu, Samudera', style: TextStyle(fontSize: 12)),
+                title: const Text(
+                  'Kabupaten Aceh Utara',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Lhoksukon, Dewantara, Syamtalira Bayu, Samudera',
+                  style: TextStyle(fontSize: 12),
+                ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  ref.read(globalUserLocationProvider.notifier).setManualLocation(
+                  ref
+                      .read(globalUserLocationProvider.notifier)
+                      .setManualLocation(
                         address: 'Lhoksukon, Kabupaten Aceh Utara',
                         cityRegency: 'Kabupaten Aceh Utara',
                         latitude: 5.0450,

@@ -35,7 +35,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
           .eq('user_id', currentUserId);
 
       if (activeOnly == true) {
-        dbQuery = dbQuery.inFilter('status', _liveActiveStatuses);
+        dbQuery = dbQuery.eq('is_simulation', false).inFilter('status', _liveActiveStatuses);
       }
 
       final response = await dbQuery
@@ -49,7 +49,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
       return rows.map(ServiceRequest.fromJson).toList();
     } on PostgrestException catch (e) {
       throw ServerException(
-        e.message.isNotEmpty ? e.message : 'Gagal memuat riwayat permintaan.',
+        'Gagal memuat riwayat permintaan.',
         e,
       );
     } catch (e) {
@@ -68,6 +68,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
           .from('assistance_requests')
           .select('*')
           .eq('user_id', currentUserId)
+          .eq('is_simulation', false)
           .inFilter('status', _liveActiveStatuses)
           .order('requested_at', ascending: false)
           .limit(1)
@@ -77,8 +78,8 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
       final row = Map<String, dynamic>.from(response);
       await _hydrateAssignedMechanics(<Map<String, dynamic>>[row]);
       return ServiceRequest.fromJson(row);
-    } catch (_) {
-      return null;
+    } catch (e) {
+      throw ServerException('Permintaan belum dapat dimuat. Coba lagi.', e);
     }
   }
 
@@ -97,8 +98,8 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
       final row = Map<String, dynamic>.from(response);
       await _hydrateAssignedMechanics(<Map<String, dynamic>>[row]);
       return ServiceRequest.fromJson(row);
-    } catch (_) {
-      return null;
+    } catch (e) {
+      throw ServerException('Permintaan belum dapat dimuat. Coba lagi.', e);
     }
   }
 
@@ -264,7 +265,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
         );
       }
       throw ValidationException(
-        e.message.isNotEmpty ? e.message : 'Gagal membuat permintaan bantuan.',
+        'Gagal membuat permintaan bantuan.',
         e,
       );
     } catch (e) {
@@ -287,7 +288,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
       return updated;
     } on PostgrestException catch (e) {
       throw ValidationException(
-        e.message.isNotEmpty ? e.message : 'Gagal membatalkan permintaan.',
+        'Gagal membatalkan permintaan.',
         e,
       );
     } catch (e) {
@@ -322,7 +323,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
       return updated;
     } on PostgrestException catch (e) {
       throw ValidationException(
-        e.message.isNotEmpty ? e.message : 'Gagal memperbarui status permintaan.',
+        'Gagal memperbarui status permintaan.',
         e,
       );
     } catch (e) {
@@ -356,7 +357,7 @@ class SupabaseHelpRequestRepository implements HelpRequestRepository {
       }, onConflict: 'request_id');
     } on PostgrestException catch (e) {
       throw ValidationException(
-        e.message.isNotEmpty ? e.message : 'Gagal mengirim ulasan.',
+        'Gagal mengirim ulasan.',
         e,
       );
     } catch (e) {

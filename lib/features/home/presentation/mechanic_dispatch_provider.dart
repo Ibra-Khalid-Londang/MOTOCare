@@ -1,8 +1,10 @@
 import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../core/config/env.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/services/live_tracking_service.dart';
@@ -75,12 +77,13 @@ class MechanicDispatchState {
 /// Terintegrasi real-time dengan Supabase `assistance_requests` dan `mechanics`.
 class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
   MechanicDispatchNotifier(this._ref)
-      : super(
-          MechanicDispatchState(
-            activeOrder:
-                (_isTestEnv || AppEnv.useMock) ? buildSampleOrder() : null,
-          ),
-        ) {
+    : super(
+        MechanicDispatchState(
+          activeOrder: (_isTestEnv || AppEnv.useMock)
+              ? buildSampleOrder()
+              : null,
+        ),
+      ) {
     if (!_isTestEnv) {
       Future.microtask(_initialize);
     }
@@ -99,9 +102,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
 
   static bool get _isTestEnv {
     try {
-      return WidgetsBinding.instance
-          .toString()
-          .contains('TestWidgetsFlutterBinding');
+      return WidgetsBinding.instance.toString().contains(
+        'TestWidgetsFlutterBinding',
+      );
     } catch (_) {
       return true;
     }
@@ -116,12 +119,10 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
       motorcycleId: 'motor-001',
       motorcycleName: 'Honda Vario 160 (2023)',
       issueCategory: 'Mesin Mogok',
-      issueDescription:
-          'Motor tiba-tiba mati mendadak saat melintas di dekat Simpang Elak. Tidak bisa distarter elektrik maupun engkol.',
+      issueDescription: 'Motor tiba-tiba mati mendadak saat melintas di dekat Simpang Elak. Tidak bisa distarter elektrik maupun engkol.',
       latitude: destLat,
       longitude: destLng,
-      addressText:
-          'Jl. Merdeka Barat No. 45, Simpang Elak, Banda Sakti, Kota Lhokseumawe',
+      addressText: 'Jl. Merdeka Barat No. 45, Simpang Elak, Banda Sakti, Kota Lhokseumawe',
       cityRegency: 'Kota Lhokseumawe',
       landmark: 'Dekat Tugu Simpang Elak, samping toko kelontong',
       contactPhone: '081269112233',
@@ -152,14 +153,13 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
           .from('assistance_requests')
           .stream(primaryKey: const <String>['id'])
           .listen((_) {
-        if (mounted) {
-          fetchLiveOrders(silent: true);
-        }
-      }, onError: (_) {});
+            if (mounted) {
+              fetchLiveOrders(silent: true);
+            }
+          }, onError: (_) {});
 
       // Polling fallback aman untuk antrean masuk (`get_pending_requests_for_mechanic`)
-      _fallbackPollTimer =
-          Timer.periodic(const Duration(seconds: 4), (_) {
+      _fallbackPollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
         if (mounted) {
           fetchLiveOrders(silent: true);
         }
@@ -175,10 +175,7 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
     if (locState.hasLocation &&
         locState.latitude != null &&
         locState.longitude != null) {
-      _applyDetectedMechanicCoords(
-        locState.latitude!,
-        locState.longitude!,
-      );
+      _applyDetectedMechanicCoords(locState.latitude!, locState.longitude!);
       return;
     }
 
@@ -211,7 +208,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
     if (order != null &&
         (order.status == RequestStatus.accepted ||
             order.status == RequestStatus.onTheWay)) {
-      _ref.read(liveTrackingServiceProvider).updateMechanicOrigin(
+      _ref
+          .read(liveTrackingServiceProvider)
+          .updateMechanicOrigin(
             requestId: order.id,
             lat: lat,
             lng: lng,
@@ -219,10 +218,12 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
           );
     }
     if (AppEnv.isSupabaseConfigured && !AppEnv.useMock && !_isTestEnv) {
-      Supabase.instance.client.rpc(
-        'update_mechanic_location',
-        params: <String, dynamic>{'p_lat': lat, 'p_lng': lng},
-      ).catchError((_) => null);
+      Supabase.instance.client
+          .rpc(
+            'update_mechanic_location',
+            params: <String, dynamic>{'p_lat': lat, 'p_lng': lng},
+          )
+          .catchError((_) => null);
     }
   }
 
@@ -277,7 +278,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
 
       final mechRow = await client
           .from('mechanics')
-          .select('id, latitude, longitude, is_available, is_verified, rating_avg')
+          .select(
+            'id, latitude, longitude, is_available, is_verified, rating_avg',
+          )
           .eq('user_id', uid)
           .maybeSingle();
 
@@ -320,7 +323,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
       // 2. Jika belum ada tugas aktif & mekanik Siaga terverifikasi, ambil antrean
       //    MENUNGGU minim-data tanpa PII melalui RPC khusus mekanik
       if (chosen == null && isVerif && isAvail) {
-        final pendingRows = await client.rpc('get_pending_requests_for_mechanic');
+        final pendingRows = await client.rpc(
+          'get_pending_requests_for_mechanic',
+        );
         if (pendingRows is List) {
           for (final item in pendingRows) {
             final req = ServiceRequest.fromJson(
@@ -339,8 +344,8 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
       // 2. Ambil riwayat pekerjaan selesai milik mekanik ini
       final history = mechRow != null
           ? await _ref
-              .read(helpRequestRepositoryProvider)
-              .getMechanicHistory(resolvedMechId)
+                .read(helpRequestRepositoryProvider)
+                .getMechanicHistory(resolvedMechId)
           : <ServiceRequest>[];
 
       state = state.copyWith(
@@ -406,7 +411,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
     }
 
     await detectMechanicGps();
-    await _ref.read(liveTrackingServiceProvider).startBroadcastingLocation(
+    await _ref
+        .read(liveTrackingServiceProvider)
+        .startBroadcastingLocation(
           requestId: order.id,
           mechanicId: state.mechanicId,
         );
@@ -418,7 +425,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
     state = state.copyWith(clearError: true);
 
     if (!order.isDemo && AppEnv.isSupabaseConfigured && !_isTestEnv) {
-      await _ref.read(helpRequestRepositoryProvider).advanceRequest(
+      await _ref
+          .read(helpRequestRepositoryProvider)
+          .advanceRequest(
             order.id,
             RequestStatus.rejected,
             rejectionReason: reason,
@@ -446,7 +455,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
     }
 
     await detectMechanicGps();
-    await _ref.read(liveTrackingServiceProvider).startBroadcastingLocation(
+    await _ref
+        .read(liveTrackingServiceProvider)
+        .startBroadcastingLocation(
           requestId: order.id,
           mechanicId: state.mechanicId,
         );
@@ -478,7 +489,9 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
     state = state.copyWith(clearError: true);
 
     if (!order.isDemo && AppEnv.isSupabaseConfigured && !_isTestEnv) {
-      await _ref.read(helpRequestRepositoryProvider).advanceRequest(
+      await _ref
+          .read(helpRequestRepositoryProvider)
+          .advanceRequest(
             order.id,
             RequestStatus.completed,
             estimatedCost: finalCost,
@@ -487,8 +500,16 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
       state = state.copyWith(clearOrder: true);
       await fetchLiveOrders(silent: true);
     } else {
-      final updated = order.copyWith(status: RequestStatus.completed);
-      state = state.copyWith(activeOrder: updated);
+      final updated = order.copyWith(
+        status: RequestStatus.completed,
+        completedAt: DateTime.now(),
+        finalCost: finalCost,
+      );
+      state = state.copyWith(
+        clearOrder: true,
+        completedCount: state.completedCount + 1,
+        historyJobs: [updated, ...state.historyJobs],
+      );
       _ref
           .read(liveTrackingServiceProvider)
           .stopBroadcastingLocation(updated.id);
@@ -501,9 +522,10 @@ class MechanicDispatchNotifier extends StateNotifier<MechanicDispatchState> {
 }
 
 final mechanicDispatchProvider =
-    StateNotifierProvider<MechanicDispatchNotifier, MechanicDispatchState>(
-        (ref) {
-  // Awasi authState agar dashboard mekanik otomatis reset / muat ulang saat ganti akun
-  ref.watch(authStateProvider.select((s) => s.user?.id));
-  return MechanicDispatchNotifier(ref);
-});
+    StateNotifierProvider<MechanicDispatchNotifier, MechanicDispatchState>((
+      ref,
+    ) {
+      // Awasi authState agar dashboard mekanik otomatis reset / muat ulang saat ganti akun
+      ref.watch(authStateProvider.select((s) => s.user?.id));
+      return MechanicDispatchNotifier(ref);
+    });

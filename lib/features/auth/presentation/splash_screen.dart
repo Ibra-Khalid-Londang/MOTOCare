@@ -1,3 +1,4 @@
+import '../../../core/config/env.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,11 +102,11 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     });
 
     final Duration effectiveMin = widget.minDuration ??
-        const Duration(milliseconds: AppConstants.splashMinMs);
+        Duration(milliseconds: AppEnv.useMock && AppEnv.showDemoFeatures ? 650 : AppConstants.splashMinMs);
     final Duration effectiveMax = widget.maxDuration ??
         const Duration(milliseconds: AppConstants.splashMaxMs);
 
-    // Timer durasi minimal 3 detik (PRD: tidak boleh menunda lebih cepat dari 3 detik)
+    // Mode demo dapat masuk lebih cepat setelah sesi siap.
     _minTimer?.cancel();
     _minTimer = Timer(effectiveMin, () {
       if (mounted) {
@@ -137,7 +138,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         success = await widget.customInitializer!();
       } else {
         // Inisialisasi default aplikasi (simulasi pemulihan sesi & cek mock/supabase)
-        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        await Future<void>.delayed(Duration.zero);
+        if (!mounted) return;
         ref.read(authStateProvider.notifier).markInitialized();
       }
 

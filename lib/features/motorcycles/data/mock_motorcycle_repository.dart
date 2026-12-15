@@ -126,7 +126,7 @@ class MockMotorcycleRepository implements MotorcycleRepository {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     final userMotors = _motorcycles
-        .where((m) => m.userId == userId || userId == 'demo-user-id')
+        .where((m) => m.userId == userId)
         .toList()
       ..sort((a, b) {
         if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
@@ -141,7 +141,7 @@ class MockMotorcycleRepository implements MotorcycleRepository {
       await Future<void>.delayed(const Duration(milliseconds: 30));
     }
     final userMotors = _motorcycles
-        .where((m) => m.userId == userId || userId == 'demo-user-id')
+        .where((m) => m.userId == userId)
         .toList();
     if (userMotors.isEmpty) {
       return const Result.success(null);
@@ -187,14 +187,14 @@ class MockMotorcycleRepository implements MotorcycleRepository {
     final now = DateTime.now();
     final spec = MotorcycleCatalog.findSpec(brand, model);
     final userMotors = _motorcycles
-        .where((m) => m.userId == userId || userId == 'demo-user-id')
+        .where((m) => m.userId == userId)
         .toList();
     final bool hasActive = userMotors.any((m) => m.isActive);
     final bool becomeActive = userMotors.isEmpty || setAsActive || !hasActive;
 
     if (becomeActive) {
       for (int i = 0; i < _motorcycles.length; i++) {
-        if ((_motorcycles[i].userId == userId || userId == 'demo-user-id') &&
+        if ((_motorcycles[i].userId == userId) &&
             _motorcycles[i].isActive) {
           _motorcycles[i] = _motorcycles[i].copyWith(isActive: false);
         }
@@ -237,17 +237,16 @@ class MockMotorcycleRepository implements MotorcycleRepository {
     if (simulateDelay) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
-    final targetIdx = _motorcycles.indexWhere((m) => m.id == motorcycleId);
+    final targetIdx = _motorcycles.indexWhere(
+      (m) => m.id == motorcycleId && m.userId == userId,
+    );
     if (targetIdx == -1) {
       return const Result.failure(NotFoundException('Sepeda motor tidak ditemukan'));
     }
 
-    final ownerId = _motorcycles[targetIdx].userId;
     final now = DateTime.now();
     for (int i = 0; i < _motorcycles.length; i++) {
-      if (_motorcycles[i].userId == ownerId ||
-          _motorcycles[i].userId == userId ||
-          userId == 'demo-user-id') {
+      if (_motorcycles[i].userId == userId) {
         final bool isTarget = _motorcycles[i].id == motorcycleId;
         if (_motorcycles[i].isActive != isTarget) {
           _motorcycles[i] = _motorcycles[i].copyWith(
@@ -267,7 +266,7 @@ class MockMotorcycleRepository implements MotorcycleRepository {
     if (simulateDelay) {
       await Future<void>.delayed(const Duration(milliseconds: 80));
     }
-    final index = _motorcycles.indexWhere((m) => m.id == motorcycle.id);
+    final index = _motorcycles.indexWhere((m) => m.id == motorcycle.id && m.userId == motorcycle.userId);
     if (index == -1) {
       return const Result.failure(NotFoundException('Sepeda motor tidak ditemukan'));
     }
@@ -330,9 +329,9 @@ class MockMotorcycleRepository implements MotorcycleRepository {
 
   @override
   Stream<List<Motorcycle>> watchMotorcycles({required String userId}) async* {
-    yield _motorcycles.where((m) => m.userId == userId || userId == 'demo-user-id').toList();
+    yield _motorcycles.where((m) => m.userId == userId).toList();
     yield* _streamController.stream.map(
-      (list) => list.where((m) => m.userId == userId || userId == 'demo-user-id').toList(),
+      (list) => list.where((m) => m.userId == userId).toList(),
     );
   }
 

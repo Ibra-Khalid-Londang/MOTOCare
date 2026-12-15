@@ -346,8 +346,8 @@ class AnimatedEntrance extends StatefulWidget {
     super.key,
     required this.child,
     this.index = 0,
-    this.baseDelay = const Duration(milliseconds: 45),
-    this.duration = const Duration(milliseconds: 260),
+    this.baseDelay = const Duration(milliseconds: 26),
+    this.duration = const Duration(milliseconds: 210),
     this.slideOffset = 18.0,
   });
 

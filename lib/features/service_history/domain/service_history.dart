@@ -8,6 +8,7 @@ class ServiceHistory {
   final String serviceType;
   final String? description;
   final int cost;
+  final int partsCost;
   final String? workshopId;
   final String? workshopName;
   final DateTime createdAt;
@@ -21,6 +22,7 @@ class ServiceHistory {
     required this.serviceType,
     this.description,
     this.cost = 0,
+    this.partsCost = 0,
     this.workshopId,
     this.workshopName,
     required this.createdAt,
@@ -48,6 +50,7 @@ class ServiceHistory {
       serviceType: serviceType ?? this.serviceType,
       description: description ?? this.description,
       cost: cost ?? this.cost,
+      partsCost: partsCost,
       workshopId: workshopId ?? this.workshopId,
       workshopName: workshopName ?? this.workshopName,
       createdAt: createdAt ?? this.createdAt,
@@ -64,6 +67,7 @@ class ServiceHistory {
       'service_type': serviceType,
       'description': description,
       'cost': cost,
+      'parts_cost': partsCost,
       'workshop_id': workshopId,
       'workshop_name': workshopName,
       'created_at': createdAt.toIso8601String(),
@@ -91,12 +95,14 @@ class ServiceHistory {
       parsedCreated = DateTime.now();
     }
 
-    final dynamic rawCost = json['total_cost'] ?? json['cost'];
+    final parts = num.tryParse('${json['parts_cost']}')?.toInt() ?? 0;
+    final labor = num.tryParse('${json['labor_cost']}')?.toInt() ?? 0;
+    final dynamic rawCost = json['total_cost'] ?? json['cost'] ?? labor + parts;
     int parsedCost = 0;
     if (rawCost is num) {
       parsedCost = rawCost.toInt();
     } else if (rawCost is String) {
-      parsedCost = int.tryParse(rawCost) ?? 0;
+      parsedCost = num.tryParse(rawCost)?.toInt() ?? 0;
     }
 
     final dynamic rawMileage = json['km_at_service'] ?? json['mileage'];
@@ -116,6 +122,7 @@ class ServiceHistory {
       serviceType: (json['service_type'] ?? 'Servis Berkala') as String,
       description: (json['work_description'] ?? json['description']) as String?,
       cost: parsedCost,
+      partsCost: parts,
       workshopId: json['workshop_id'] as String?,
       workshopName: (json['custom_workshop_name'] ?? json['workshop_name']) as String?,
       createdAt: parsedCreated,

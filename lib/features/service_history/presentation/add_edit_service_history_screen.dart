@@ -381,7 +381,13 @@ class _AddEditServiceHistoryScreenState
                   hint: 'Contoh: 150000',
                   prefixIcon: Icons.payments_rounded,
                   keyboardType: TextInputType.number,
-                  validator: AppValidators.validateCost,
+                  validator: (value) {
+                    final error = AppValidators.validateCost(value);
+                    if (error != null) return error;
+                    final parts = widget.existingService?.partsCost ?? 0;
+                    final total = int.tryParse((value ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+                    return total < parts ? 'Total harus mencakup suku cadang Rp $parts.' : null;
+                  },
                 ),
                 const SizedBox(height: 16),
 
